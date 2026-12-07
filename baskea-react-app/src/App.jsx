@@ -280,7 +280,8 @@ Guidelines:
   }, []);
 
   useEffect(() => {
-    const savedToken = localStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
+    const savedToken = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
     if (!savedToken) return;
 
     fetch(`${API_URL}/api/owner/me`, {
@@ -292,7 +293,7 @@ Guidelines:
           setIsOwnerAuthenticated(true);
           setOwnerProfile(data.owner);
         } else {
-          localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
+          sessionStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
         }
       })
       .catch(() => {});
@@ -460,8 +461,9 @@ Guidelines:
   };
 
   const handleOwnerAuthSuccess = ({ token, owner }) => {
+    localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     if (token) {
-      localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, token);
+      sessionStorage.setItem(OWNER_TOKEN_STORAGE_KEY, token);
     }
     setOwnerProfile(owner || null);
     setIsOwnerAuthenticated(true);
@@ -476,6 +478,7 @@ Guidelines:
 
   const handleOwnerLogout = () => {
     localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     setOwnerProfile(null);
     setIsOwnerAuthenticated(false);
     setActiveView('storefront');
@@ -843,7 +846,7 @@ Guidelines:
 
   const handleDeleteOrder = async (docId, orderLabel) => {
     if (!docId) return false;
-    const token = localStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
     if (!token) {
       showToast('Owner session expired. Please sign in again.');
       return false;
@@ -873,7 +876,7 @@ Guidelines:
   };
 
   const handleBulkDeleteOrders = async ({ ids = [], deleteAll = false, label = '' }) => {
-    const token = localStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
     if (!token) {
       showToast('Owner session expired. Please sign in again.');
       return false;
@@ -1358,7 +1361,7 @@ Guidelines:
         tokenStorageKey={OWNER_TOKEN_STORAGE_KEY}
         onCredentialsUpdated={({ token, owner }) => {
           if (token) {
-            localStorage.setItem(OWNER_TOKEN_STORAGE_KEY, token);
+            sessionStorage.setItem(OWNER_TOKEN_STORAGE_KEY, token);
           }
           if (owner) {
             setOwnerProfile(owner);
