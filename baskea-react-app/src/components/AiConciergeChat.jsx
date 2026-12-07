@@ -16,9 +16,9 @@ export default function AiConciergeChat({
   addToCart
 }) {
   return (
-    <div className="fixed bottom-5 left-5 z-50">
+    <div className="fixed bottom-20 left-4 sm:bottom-6 sm:left-5 z-40">
       {isChatOpen ? (
-        <div className="w-[340px] sm:w-[390px] bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#C5A059]/60 overflow-hidden flex flex-col max-h-[520px]">
+        <div className="w-[calc(100vw-2rem)] max-w-[360px] sm:w-[390px] bg-[#FAF7F2] rounded-3xl shadow-2xl border border-[#C5A059]/60 overflow-hidden flex flex-col max-h-[70vh] sm:max-h-[520px]">
           <div className="bg-[#1B3B2B] text-[#FAF7F2] px-5 py-4 flex items-center justify-between border-b border-[#C5A059]/30">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-full bg-[#C5A059] text-[#1B3B2B] flex items-center justify-center shrink-0">
