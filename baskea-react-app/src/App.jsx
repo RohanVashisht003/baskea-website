@@ -315,7 +315,8 @@ Guidelines:
   };
 
   useEffect(() => {
-    const savedCustomerToken = localStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    localStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    const savedCustomerToken = sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
     if (!savedCustomerToken) return;
 
     fetch(`${API_URL}/api/customer/me`, {
@@ -327,7 +328,7 @@ Guidelines:
           setCustomerProfile(data.customer);
           syncCustomerCheckoutForm(data.customer);
         } else {
-          localStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
+          sessionStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
         }
       })
       .catch(() => {});
@@ -341,8 +342,9 @@ Guidelines:
   };
 
   const handleCustomerAuthSuccess = ({ token, customer, isNew }) => {
+    localStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
     if (token) {
-      localStorage.setItem(CUSTOMER_TOKEN_STORAGE_KEY, token);
+      sessionStorage.setItem(CUSTOMER_TOKEN_STORAGE_KEY, token);
     }
     if (customer) {
       setCustomerProfile(customer);
@@ -371,6 +373,7 @@ Guidelines:
 
   const handleCustomerLogout = () => {
     localStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem(CUSTOMER_TOKEN_STORAGE_KEY);
     setCustomerProfile(null);
     setPendingCheckoutAfterLogin(false);
     setIsCheckoutOpen(false);
@@ -418,7 +421,7 @@ Guidelines:
       return;
     }
 
-    const token = localStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    const token = sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
     if (!token) {
       showToast('Session expired. Please sign in again.');
       return;
@@ -659,7 +662,7 @@ Guidelines:
     e.preventDefault();
     setFormError('');
 
-    const customerToken = localStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    const customerToken = sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
     if (!customerProfile || !customerToken) {
       setIsCheckoutOpen(false);
       setPendingCheckoutAfterLogin(true);
@@ -780,7 +783,7 @@ Guidelines:
     };
 
     try {
-      const customerToken = localStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
+      const customerToken = sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
       if (!customerToken) {
         setIsCheckoutOpen(false);
         setPendingCheckoutAfterLogin(true);
@@ -1391,7 +1394,7 @@ Guidelines:
         isCustomerLoggedIn={Boolean(customerProfile)}
         onProceedCheckout={() => {
           setIsCartOpen(false);
-          if (!customerProfile || !localStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY)) {
+          if (!customerProfile || !sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY)) {
             setPendingCheckoutAfterLogin(true);
             setAuthMode('login');
             setAuthModalOpen(true);
@@ -1462,7 +1465,7 @@ Guidelines:
         isSavingProfile={isSavingProfile}
         onCredentialsUpdated={({ token, customer }) => {
           if (token) {
-            localStorage.setItem(CUSTOMER_TOKEN_STORAGE_KEY, token);
+            sessionStorage.setItem(CUSTOMER_TOKEN_STORAGE_KEY, token);
           }
           if (customer) {
             setCustomerProfile(customer);

@@ -916,7 +916,7 @@ export function CustomerProfileModal({
       }
     }
 
-    const token = localStorage.getItem(tokenStorageKey);
+    const token = sessionStorage.getItem(tokenStorageKey);
     if (!token) {
       setSecError('Your session expired. Please sign in again.');
       return;
