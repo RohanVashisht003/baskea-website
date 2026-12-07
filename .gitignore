@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+
+# Environment secrets (NEVER commit .env!)
+.env
+.env.local
+.env.*.local
+baskea-backend/.env
+baskea-react-app/.env
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
