@@ -233,6 +233,41 @@ export const DEFAULT_GIFT_MESSAGES = [
   'Sending festive cheer, light, and prosperity to you and your loved ones!'
 ];
 
+export const GIFT_WRAP_OPTIONS = [
+  {
+    id: 'wrap-signature',
+    name: 'Signature Báskea Wrap',
+    note: 'Ivory textured paper with satin forest-green ribbon & wax seal',
+    price: 0,
+    swatch: 'from-[#1B3B2B] to-[#345E48]',
+    tag: 'Complimentary'
+  },
+  {
+    id: 'wrap-gold-velvet',
+    name: 'Royal Gold Foil & Velvet Ribbon',
+    note: 'Embossed matte gold wrap finished with a plush emerald velvet bow',
+    price: 149,
+    swatch: 'from-[#C5A059] to-[#8E6D2F]',
+    tag: 'Most Popular'
+  },
+  {
+    id: 'wrap-brocade',
+    name: 'Festive Brocade Cloth Wrap',
+    note: 'Reusable Banarasi-inspired woven fabric wrap with golden tassel',
+    price: 249,
+    swatch: 'from-[#7A2E3A] to-[#B64E5C]',
+    tag: 'Eco-Luxury'
+  },
+  {
+    id: 'wrap-organza-floral',
+    name: 'Trousseau Organza & Floral Trim',
+    note: 'Champagne organza wrap accented with dried blooms & brass charm',
+    price: 299,
+    swatch: 'from-[#D6BFA0] to-[#A68863]',
+    tag: 'Wedding Edit'
+  }
+];
+
 export const HERO_SLIDES = [
   {
     id: 'slide-1',

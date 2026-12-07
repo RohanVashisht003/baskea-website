@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -12,7 +12,11 @@ import {
   Plus,
   ShoppingBag
 } from 'lucide-react';
-import { PRODUCT_CUSTOM_ADDONS, DEFAULT_GIFT_MESSAGES } from '../data/catalogData';
+import {
+  PRODUCT_CUSTOM_ADDONS,
+  DEFAULT_GIFT_MESSAGES,
+  GIFT_WRAP_OPTIONS
+} from '../data/catalogData';
 import { formatINR } from '../utils/formatters';
 
 export default function ProductDetailPage({
@@ -31,32 +35,53 @@ export default function ProductDetailPage({
   addToCart,
   setIsCartOpen
 }) {
+  const [selectedWrapId, setSelectedWrapId] = useState(GIFT_WRAP_OPTIONS[0].id);
+
+  useEffect(() => {
+    setSelectedWrapId(GIFT_WRAP_OPTIONS[0].id);
+  }, [product.id]);
+
+  const selectedWrap =
+    GIFT_WRAP_OPTIONS.find((w) => w.id === selectedWrapId) || GIFT_WRAP_OPTIONS[0];
+
   const addonsTotal = PRODUCT_CUSTOM_ADDONS.filter((a) =>
     pdpSelectedAddons.includes(a.id)
   ).reduce((sum, a) => sum + a.price, 0);
 
-  const unitTotal = product.price + addonsTotal;
+  const unitTotal = product.price + addonsTotal + selectedWrap.price;
 
   const handleAddConfiguredToBag = () => {
     const chosenExtras = PRODUCT_CUSTOM_ADDONS.filter((a) =>
       pdpSelectedAddons.includes(a.id)
     );
-    const configuredProduct =
-      chosenExtras.length === 0
-        ? product
-        : {
-            ...product,
-            id: `${product.id}-custom-${pdpSelectedAddons
-              .slice()
-              .sort()
-              .join('-')}`,
-            name: `${product.name} (+${chosenExtras.length} Custom Add-ons)`,
-            price: unitTotal,
-            contents: [
-              ...product.contents,
-              ...chosenExtras.map((e) => `+ Custom: ${e.name}`)
-            ]
-          };
+    const hasCustomWrap = selectedWrap.id !== GIFT_WRAP_OPTIONS[0].id;
+    const isCustomized = chosenExtras.length > 0 || hasCustomWrap;
+
+    const suffixParts = [];
+    if (chosenExtras.length > 0) {
+      suffixParts.push(`+${chosenExtras.length} Add-on${chosenExtras.length > 1 ? 's' : ''}`);
+    }
+    if (hasCustomWrap) {
+      suffixParts.push(selectedWrap.name);
+    }
+
+    const configuredProduct = !isCustomized
+      ? product
+      : {
+          ...product,
+          id: `${product.id}-custom-${pdpSelectedAddons
+            .slice()
+            .sort()
+            .join('-')}-${selectedWrap.id}`,
+          name: `${product.name} (${suffixParts.join(' • ')})`,
+          price: unitTotal,
+          giftWrap: selectedWrap.name,
+          contents: [
+            ...product.contents,
+            ...chosenExtras.map((e) => `+ Custom: ${e.name}`),
+            `Gift Wrap: ${selectedWrap.name}`
+          ]
+        };
     addToCart(configuredProduct, pdpQuantity);
     setIsCartOpen(true);
   };
@@ -309,6 +334,74 @@ export default function ProductDetailPage({
                 className="w-full text-xs sm:text-sm bg-[#FAF7F2] border border-[#D8CEB8] rounded-xl p-3.5 text-[#1F2421] focus:outline-none focus:border-[#1B3B2B]"
               />
             )}
+          </div>
+
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B] flex items-center gap-1.5">
+                  <Gift className="w-3.5 h-3.5 text-[#C5A059]" />
+                  Choose Gift Wrapping Style
+                </h2>
+                <p className="text-xs text-[#6E7370] mt-0.5">
+                  Hand-wrapped at our New Delhi studio before dispatch
+                </p>
+              </div>
+              <span className="text-[11px] font-semibold bg-[#FAF7F2] border border-[#E2DAC6] text-[#8E6D2F] px-2.5 py-1 rounded-full">
+                {selectedWrap.price === 0
+                  ? 'Free Wrap Selected'
+                  : `+ ${formatINR(selectedWrap.price)}`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {GIFT_WRAP_OPTIONS.map((wrap) => {
+                const isSelected = selectedWrap.id === wrap.id;
+                return (
+                  <button
+                    key={wrap.id}
+                    type="button"
+                    onClick={() => setSelectedWrapId(wrap.id)}
+                    className={`p-3.5 rounded-xl border text-left flex items-start justify-between gap-3 transition ${
+                      isSelected
+                        ? 'border-[#1B3B2B] bg-[#FAF7F2] ring-1 ring-[#1B3B2B]/20'
+                        : 'border-[#E6DEC8] bg-white hover:border-[#C5A059]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <span
+                        className={`w-7 h-7 rounded-lg bg-gradient-to-br ${wrap.swatch} shrink-0 mt-0.5 border border-black/10 shadow-2xs`}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-bold text-[#1B3B2B]">
+                            {wrap.name}
+                          </span>
+                          <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-[#EFE9DC] text-[#8E6D2F]">
+                            {wrap.tag}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-[#6E7370] block mt-0.5 leading-snug">
+                          {wrap.note}
+                        </span>
+                        <span className="text-xs font-bold text-[#8E6D2F] mt-1 block">
+                          {wrap.price === 0 ? 'Complimentary (₹0)' : `+ ${formatINR(wrap.price)}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div
+                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
+                        isSelected
+                          ? 'bg-[#1B3B2B] text-[#FAF7F2]'
+                          : 'border border-[#CFC4AC]'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3 h-3" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="bg-white rounded-2xl p-5 border border-[#E5DEC9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
