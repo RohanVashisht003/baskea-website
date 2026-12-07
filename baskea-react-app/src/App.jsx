@@ -1112,7 +1112,7 @@ Guidelines:
               setIsSlidePaused={setIsSlidePaused}
               triggerHoverSlide={triggerHoverSlide}
               handleSelectCategoryTab={handleSelectCategoryTab}
-              addToCart={addToCart}
+              openProductDetailPage={openProductDetailPage}
             />
 
             <section
@@ -1275,7 +1275,7 @@ Guidelines:
                         </div>
 
                         <button
-                          onClick={() => addToCart(hamper)}
+                          onClick={() => openProductDetailPage(hamper)}
                           className="bg-[#1B3B2B] hover:bg-[#29553F] text-[#FAF7F2] text-xs font-semibold px-4 py-2.5 rounded-full transition flex items-center gap-1.5 shadow-sm"
                         >
                           <Plus className="w-3.5 h-3.5 text-[#C5A059]" />

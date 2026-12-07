@@ -17,7 +17,7 @@ export default function HeroSlideshow({
   setIsSlidePaused,
   triggerHoverSlide,
   handleSelectCategoryTab,
-  addToCart
+  openProductDetailPage
 }) {
   return (
     <section
@@ -169,7 +169,7 @@ export default function HeroSlideshow({
                           </span>
                         </div>
                         <button
-                          onClick={() => addToCart(featuredHamper)}
+                          onClick={() => openProductDetailPage(featuredHamper)}
                           className="bg-[#C5A059] hover:bg-[#D4B06A] text-[#1B3B2B] font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full transition shadow-lg"
                         >
                           + Add to Bag
