@@ -267,8 +267,11 @@ app.post('/api/orders', customerAuthRoutes.requireCustomerAuth, async (req, res)
       liveLocation: validLoc,
     };
 
+    const { createdAt: _ignoredCreatedAt, updatedAt: _ignoredUpdatedAt, ...safeBody } =
+      req.body || {};
+
     const newOrder = await Order.create({
-      ...req.body,
+      ...safeBody,
       orderId,
       orderNumber: req.body.orderNumber || orderId,
       customer: customerObj,
@@ -283,7 +286,7 @@ app.post('/api/orders', customerAuthRoutes.requireCustomerAuth, async (req, res)
       paymentStatus: normalizedPaymentStatus,
       fulfillmentStatus: req.body.fulfillmentStatus || req.body.orderStatus || 'Confirmed',
       orderStatus: req.body.orderStatus || req.body.fulfillmentStatus || 'Confirmed',
-      createdAtMs: req.body.createdAtMs || Date.now(),
+      createdAtMs: Date.now(),
     });
 
     res.status(201).json({ success: true, order: newOrder });

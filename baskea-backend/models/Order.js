@@ -35,6 +35,7 @@ const orderSchema = new mongoose.Schema(
       default: 'Confirmed',
     },
     giftMessage: { type: String, default: '' },
+    createdAtMs: { type: Number, default: () => Date.now() },
   },
   { timestamps: true }
 );

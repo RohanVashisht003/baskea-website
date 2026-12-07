@@ -82,6 +82,7 @@ function formatOrderTimestamp(order) {
   const d = getOrderDate(order);
   if (!d) return order.createdAt || '';
   return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
     day: '2-digit',
     month: 'short',
     year: 'numeric',
