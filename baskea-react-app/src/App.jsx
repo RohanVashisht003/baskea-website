@@ -110,7 +110,7 @@ Store details:
 - Free insured Pan-India shipping on orders above ₹2,499 (₹149 below that).
 - Every hamper includes a complimentary wax-sealed handwritten or default gift card.
 - Customers can also build a custom box in the "Make Your Own Hamper" tab.
-- Customer care phone: +91 8744882217 | Email: concierge@baskea.in.
+- Customer care phone: +91 8744882317 | Email: concierge@baskea.in.
 - Payment methods: Razorpay (UPI, Cards, NetBanking) and Cash on Delivery.
 
 Available Hampers Catalog:
@@ -155,7 +155,7 @@ Guidelines:
       const data = await response.json();
       const rawReply =
         data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        'I would love to help you pick a hamper! Explore our Royal Saffron & Pistachio Trunk (₹3,499) or reach our studio at +91 8744882217.';
+        'I would love to help you pick a hamper! Explore our Royal Saffron & Pistachio Trunk (₹3,499) or reach our studio at +91 8744882317.';
 
       let cleanText = rawReply;
       let recommendedIds = [];
@@ -177,7 +177,7 @@ Guidelines:
         ...prev,
         {
           role: 'model',
-          text: 'Our AI Concierge is catching its breath! You can browse our bestselling Royal Saffron & Pistachio Trunk (₹3,499) below or call our New Delhi studio at +91 8744882217.',
+          text: 'Our AI Concierge is catching its breath! You can browse our bestselling Royal Saffron & Pistachio Trunk (₹3,499) below or call our New Delhi studio at +91 8744882317.',
           recommendedIds: ['bsk-01']
         }
       ]);
