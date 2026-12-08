@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { CheckCircle2, Gift, Plus } from 'lucide-react';
 import {
   HAMPERS_CATALOG,
+  EMPTY_BOXES_CATALOG,
   CATEGORIES,
   CUSTOM_BOX_BASES,
   CUSTOM_ADDON_ITEMS,
@@ -109,7 +110,7 @@ export default function App() {
 Store details:
 - Free insured Pan-India shipping on orders above ₹2,499 (₹149 below that).
 - Every hamper includes a complimentary wax-sealed handwritten or default gift card.
-- Customers can also build a custom box in the "Make Your Own Hamper" tab.
+- Customers can also build a custom box in the "Make Your Own Hamper" tab or buy empty luxury gift boxes, trunks, and baskets in the "Empty Gift Boxes & Baskets" section.
 - Customer care phone: +91 8744882317 | Email: concierge@baskea.in.
 - Payment methods: Razorpay (UPI, Cards, NetBanking) and Cash on Delivery.
 
@@ -598,6 +599,8 @@ Guidelines:
     CATEGORIES.forEach((cat) => {
       if (cat === 'Make Your Own Hamper') {
         counts[cat] = CUSTOM_ADDON_ITEMS.length;
+      } else if (cat === 'Empty Gift Boxes & Baskets') {
+        counts[cat] = EMPTY_BOXES_CATALOG.length;
       } else {
         counts[cat] = HAMPERS_CATALOG.filter((h) =>
           doesHamperMatchCategory(h, cat)
@@ -608,15 +611,28 @@ Guidelines:
   }, []);
 
   const filteredHampers = useMemo(() => {
-    return HAMPERS_CATALOG.filter((item) => {
-      const matchesCategory = doesHamperMatchCategory(item, selectedCategory);
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        item.name.toLowerCase().includes(q) ||
-        item.tagline.toLowerCase().includes(q) ||
-        item.contents.some((c) => c.toLowerCase().includes(q));
-      return matchesCategory && matchesSearch;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearchFn = (item) =>
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.tagline.toLowerCase().includes(q) ||
+      item.contents.some((c) => c.toLowerCase().includes(q));
+
+    if (selectedCategory === 'Empty Gift Boxes & Baskets') {
+      return EMPTY_BOXES_CATALOG.filter(matchesSearchFn);
+    }
+
+    const baseList =
+      q && selectedCategory === 'All Hampers'
+        ? [...HAMPERS_CATALOG, ...EMPTY_BOXES_CATALOG]
+        : HAMPERS_CATALOG;
+
+    return baseList.filter((item) => {
+      const matchesCategory =
+        q && selectedCategory === 'All Hampers'
+          ? true
+          : doesHamperMatchCategory(item, selectedCategory);
+      return matchesCategory && matchesSearchFn(item);
     });
   }, [selectedCategory, searchQuery]);
 
@@ -1130,10 +1146,17 @@ Guidelines:
                   <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#1B3B2B] mt-1">
                     {selectedCategory === 'Make Your Own Hamper'
                       ? 'Make Your Own Bespoke Hamper'
+                      : selectedCategory === 'Empty Gift Boxes & Baskets'
+                      ? 'Empty Gift Boxes, Trunks & Baskets'
                       : selectedCategory === 'All Hampers'
                       ? 'Curated Gift Hampers & Keepsake Boxes'
                       : `${selectedCategory} Hampers & Keepsakes`}
                   </h2>
+                  {selectedCategory === 'Empty Gift Boxes & Baskets' && (
+                    <p className="text-xs sm:text-sm text-[#5A5F5C] mt-1.5 max-w-2xl">
+                      Handcrafted empty keepsake trunks, rigid magnetic gift boxes, and woven wicker baskets—complete with nesting fillers, ribbons, and optional gift wrapping for your own DIY or bulk packing.
+                    </p>
+                  )}
                 </div>
 
                 {selectedCategory !== 'All Hampers' && (

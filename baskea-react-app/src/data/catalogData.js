@@ -199,7 +199,131 @@ export const CATEGORIES = [
   'Festive',
   'Wellness & Self-Care',
   'Gourmet & Artisanal',
-  'Make Your Own Hamper'
+  'Make Your Own Hamper',
+  'Empty Gift Boxes & Baskets'
+];
+
+export const EMPTY_BOXES_CATALOG = [
+  {
+    id: 'box-empty-01',
+    name: 'Signature Forest-Green Vegan Leather Trunk',
+    tagline: 'Sturdy heirloom vegan-leather keepsake trunk with antique gold clasp — ready to fill',
+    price: 949,
+    originalPrice: 1199,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Bestseller',
+    weight: '14" × 10" × 5"',
+    accentGradient: 'from-[#1B3B2B] via-[#274E3A] to-[#3A6850]',
+    iconAccent: '#C5A059',
+    contents: [
+      'Empty Vegan Leather Keepsake Trunk with Brass Clasp',
+      'Ivory Shredded Crinkle Paper Nesting Filler (100g)',
+      'Forest-Green & Gold Satin Ribbon (2 meters)',
+      'Complimentary Blank Wax-Sealed Gift Card'
+    ],
+    description:
+      'Our signature deep-emerald gifting trunk sold empty for weddings, festive packing, or bespoke corporate kits. Built to be reused long after the celebration.'
+  },
+  {
+    id: 'box-empty-02',
+    name: 'Handwoven Cane & Wicker Gift Basket',
+    tagline: 'Artisanal open-weave natural cane basket with sturdy arched handle for DIY hampers',
+    price: 599,
+    originalPrice: 749,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Artisanal Basket',
+    weight: '12" × 9" × 4.5"',
+    accentGradient: 'from-[#5C442B] via-[#7A5B3A] to-[#9E7952]',
+    iconAccent: '#F3DFB9',
+    contents: [
+      'Handwoven Natural Cane & Wicker Basket with Handle',
+      'Breathable Tulle / Net Over-Wrap Sheet & Satin Bow',
+      'Natural Kraft Shredded Paper Cushioning (100g)',
+      'Complimentary Blank Greeting Tag'
+    ],
+    description:
+      'Lightweight yet durable handwoven cane basket crafted by rural artisans—ideal for fruit hampers, baby showers, housewarmings, and festive gifting.'
+  },
+  {
+    id: 'box-empty-03',
+    name: 'Heirloom Pinewood Keepsake Crate',
+    tagline: 'Smooth sanded natural pinewood gift crate with slide-in lid & rustic rope handles',
+    price: 699,
+    originalPrice: 899,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Eco-Luxury',
+    weight: '13" × 9" × 4.5"',
+    accentGradient: 'from-[#4A3828] via-[#6B523B] to-[#8C6D50]',
+    iconAccent: '#FAF0DC',
+    contents: [
+      'Handcrafted Natural Pinewood Crate with Sliding Lid',
+      'Natural Wood-Wool Cushioning Filler (100g)',
+      'Braided Cotton Twine & Kraft Gift Tag',
+      'Complimentary Blank Báskea Card'
+    ],
+    description:
+      'A timeless wooden presentation box for gourmet jars, wine bottles, coffee sets, or corporate merchandise—naturally finished with warm wood grain.'
+  },
+  {
+    id: 'box-empty-04',
+    name: 'Ivory & Gold Foil Magnetic Gift Box',
+    tagline: 'Rigid 1200gsm concealed-magnet luxury box finished with matte ivory & gold accents',
+    price: 449,
+    originalPrice: 599,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Corporate Favorite',
+    weight: '11" × 9" × 4"',
+    accentGradient: 'from-[#3B3730] via-[#575147] to-[#787062]',
+    iconAccent: '#E8CFA0',
+    contents: [
+      'Rigid 1200gsm Ivory Magnetic-Closure Gift Box',
+      'Acid-Free Gold-Speckled Tissue Wrapping Sheets (2 pcs)',
+      'Champagne Satin Ribbon Tie',
+      'Complimentary Blank Gift Note Card'
+    ],
+    description:
+      'Sleek, crisp, and effortless to pack—our magnetic closure gift box snaps shut cleanly and ships flat or pre-assembled for birthdays and client gifts.'
+  },
+  {
+    id: 'box-empty-05',
+    name: 'Royal Crimson Velvet Trousseau Tray & Box',
+    tagline: 'Plush velvet-lined wedding packing tray with zari border & sheer organza drape',
+    price: 1199,
+    originalPrice: 1499,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Wedding Edit',
+    weight: '15" × 11" × 4.5"',
+    accentGradient: 'from-[#6B2D3E] via-[#8E3F54] to-[#B0576E]',
+    iconAccent: '#F7E7CE',
+    contents: [
+      'Velvet-Lined Rigid Trousseau Tray with Brass Handles',
+      'Sheer Champagne Organza Wrap & Tassel Tie',
+      'Gold Zari Border Detailing & Velvet Cushion Base',
+      'Complimentary Monogram-Ready Greeting Card'
+    ],
+    description:
+      'Designed specifically for Indian wedding trousseau packing, shagun presentations, sangeet room baskets, and bridal gift hampers.'
+  },
+  {
+    id: 'box-empty-06',
+    name: 'Woven Jute & Brass Handle Hamper Basket',
+    tagline: 'Structured natural braided jute basket with antique brass side handles & cotton liner',
+    price: 799,
+    originalPrice: 999,
+    category: 'Empty Gift Boxes & Baskets',
+    badge: 'Reusable Keepsake',
+    weight: '13" × 10" × 5"',
+    accentGradient: 'from-[#36493C] via-[#4C6453] to-[#698471]',
+    iconAccent: '#F2E5C9',
+    contents: [
+      'Structured Braided Natural Jute Basket with Brass Handles',
+      'Removable Unbleached Cotton Inner Liner',
+      'Ivory Crinkle Filler & Decorative Tassel Tag',
+      'Complimentary Blank Greeting Card'
+    ],
+    description:
+      'A sustainable, modern-luxury basket that doubles as stylish home storage after gifting—perfect for wellness, baby, and housewarming gifts.'
+  }
 ];
 
 export const CUSTOM_BOX_BASES = [

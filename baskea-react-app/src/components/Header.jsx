@@ -6,6 +6,7 @@ import {
   LogOut,
   ShoppingBag,
   Sparkles,
+  Package,
   Lock,
   ExternalLink
 } from 'lucide-react';
@@ -239,6 +240,7 @@ export default function Header({
                     activeView === 'storefront' && selectedCategory === category;
                   const count = categoryCounts[category] || 0;
                   const isBuilderTab = category === 'Make Your Own Hamper';
+                  const isEmptyBoxesTab = category === 'Empty Gift Boxes & Baskets';
 
                   return (
                     <button
@@ -252,6 +254,13 @@ export default function Header({
                     >
                       {isBuilderTab && (
                         <Sparkles
+                          className={`w-3.5 h-3.5 ${
+                            isActive ? 'text-[#9E7B36]' : 'text-[#8A7142]'
+                          }`}
+                        />
+                      )}
+                      {isEmptyBoxesTab && (
+                        <Package
                           className={`w-3.5 h-3.5 ${
                             isActive ? 'text-[#9E7B36]' : 'text-[#8A7142]'
                           }`}
