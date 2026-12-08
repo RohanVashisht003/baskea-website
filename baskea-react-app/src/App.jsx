@@ -110,7 +110,7 @@ export default function App() {
 Store details:
 - Free insured Pan-India shipping on orders above ₹2,499 (₹149 below that).
 - Every hamper includes a complimentary wax-sealed handwritten or default gift card.
-- Customers can also build a custom box in the "Make Your Own Hamper" tab or buy empty luxury gift boxes, trunks, and baskets in the "Empty Gift Boxes & Baskets" section.
+- Customers can also build a custom box in the "Make Your Own Hamper" tab or buy standalone luxury gift boxes, trunks, and baskets in the "Trunks & Baskets" section.
 - Customer care phone: +91 8744882317 | Email: concierge@baskea.in.
 - Payment methods: Razorpay (UPI, Cards, NetBanking) and Cash on Delivery.
 
@@ -599,7 +599,7 @@ Guidelines:
     CATEGORIES.forEach((cat) => {
       if (cat === 'Make Your Own Hamper') {
         counts[cat] = CUSTOM_ADDON_ITEMS.length;
-      } else if (cat === 'Empty Gift Boxes & Baskets') {
+      } else if (cat === 'Trunks & Baskets') {
         counts[cat] = EMPTY_BOXES_CATALOG.length;
       } else {
         counts[cat] = HAMPERS_CATALOG.filter((h) =>
@@ -616,9 +616,10 @@ Guidelines:
       !q ||
       item.name.toLowerCase().includes(q) ||
       item.tagline.toLowerCase().includes(q) ||
-      item.contents.some((c) => c.toLowerCase().includes(q));
+      (item.contents || []).some((c) => c.toLowerCase().includes(q)) ||
+      (item.specs || []).some((s) => s.value.toLowerCase().includes(q));
 
-    if (selectedCategory === 'Empty Gift Boxes & Baskets') {
+    if (selectedCategory === 'Trunks & Baskets') {
       return EMPTY_BOXES_CATALOG.filter(matchesSearchFn);
     }
 
@@ -1146,15 +1147,15 @@ Guidelines:
                   <h2 className="font-serif-editorial text-3xl sm:text-4xl font-bold text-[#1B3B2B] mt-1">
                     {selectedCategory === 'Make Your Own Hamper'
                       ? 'Make Your Own Bespoke Hamper'
-                      : selectedCategory === 'Empty Gift Boxes & Baskets'
-                      ? 'Empty Gift Boxes, Trunks & Baskets'
+                      : selectedCategory === 'Trunks & Baskets'
+                      ? 'Signature Trunks, Gift Boxes & Baskets'
                       : selectedCategory === 'All Hampers'
                       ? 'Curated Gift Hampers & Keepsake Boxes'
                       : `${selectedCategory} Hampers & Keepsakes`}
                   </h2>
-                  {selectedCategory === 'Empty Gift Boxes & Baskets' && (
+                  {selectedCategory === 'Trunks & Baskets' && (
                     <p className="text-xs sm:text-sm text-[#5A5F5C] mt-1.5 max-w-2xl">
-                      Handcrafted empty keepsake trunks, rigid magnetic gift boxes, and woven wicker baskets—complete with nesting fillers, ribbons, and optional gift wrapping for your own DIY or bulk packing.
+                      Handcrafted keepsake trunks, magnetic gift boxes, and woven wicker baskets sold standalone—without any items inside—ready for your own personal, wedding, or corporate curation.
                     </p>
                   )}
                 </div>
@@ -1248,7 +1249,9 @@ Guidelines:
 
                           <div className="text-center">
                             <span className="inline-block text-[11px] font-semibold text-white/95 underline decoration-[#C5A059] underline-offset-4">
-                              View Details & Customize ({hamper.contents.length} Items)
+                              {hamper.isBoxOnly
+                                ? 'View Box / Basket Details'
+                                : `View Details & Customize (${hamper.contents.length} Items)`}
                             </span>
                           </div>
                         </div>
@@ -1265,25 +1268,45 @@ Guidelines:
                           </p>
 
                           <div className="mt-3.5 pt-3 border-t border-[#F0EAE0] space-y-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#8E6D2F] block">
-                              Inside This Hamper:
-                            </span>
-                            <ul className="text-xs text-[#3E4340] space-y-1">
-                              {hamper.contents.slice(0, 2).map((item, idx) => (
-                                <li key={idx} className="flex items-start gap-1.5 truncate">
-                                  <span className="text-[#C5A059] font-bold">•</span>
-                                  <span className="truncate">{item}</span>
-                                </li>
-                              ))}
-                              {hamper.contents.length > 2 && (
-                                <li
-                                  onClick={() => openProductDetailPage(hamper)}
-                                  className="text-[11px] font-semibold text-[#1B3B2B] cursor-pointer hover:underline pl-3"
-                                >
-                                  + {hamper.contents.length - 2} more artisanal items...
-                                </li>
-                              )}
-                            </ul>
+                            {hamper.isBoxOnly ? (
+                              <>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8E6D2F] block">
+                                  Box / Basket Only (No Items Inside):
+                                </span>
+                                <ul className="text-xs text-[#3E4340] space-y-1">
+                                  {(hamper.specs || []).slice(0, 2).map((spec, idx) => (
+                                    <li key={idx} className="flex items-start gap-1.5 truncate">
+                                      <span className="text-[#C5A059] font-bold">•</span>
+                                      <span className="truncate">
+                                        {spec.label}: {spec.value}
+                                      </span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            ) : (
+                              <>
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8E6D2F] block">
+                                  Inside This Hamper:
+                                </span>
+                                <ul className="text-xs text-[#3E4340] space-y-1">
+                                  {hamper.contents.slice(0, 2).map((item, idx) => (
+                                    <li key={idx} className="flex items-start gap-1.5 truncate">
+                                      <span className="text-[#C5A059] font-bold">•</span>
+                                      <span className="truncate">{item}</span>
+                                    </li>
+                                  ))}
+                                  {hamper.contents.length > 2 && (
+                                    <li
+                                      onClick={() => openProductDetailPage(hamper)}
+                                      className="text-[11px] font-semibold text-[#1B3B2B] cursor-pointer hover:underline pl-3"
+                                    >
+                                      + {hamper.contents.length - 2} more artisanal items...
+                                    </li>
+                                  )}
+                                </ul>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>

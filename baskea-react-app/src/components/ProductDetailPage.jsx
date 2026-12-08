@@ -60,18 +60,43 @@ export default function ProductDetailPage({
     });
   };
 
-  const includedCount = product.contents.length - excludedIndices.length;
+  const isBoxOnly = Boolean(product.isBoxOnly);
+  const includedCount = (product.contents || []).length - excludedIndices.length;
 
   const selectedWrap =
     GIFT_WRAP_OPTIONS.find((w) => w.id === selectedWrapId) || GIFT_WRAP_OPTIONS[0];
 
-  const addonsTotal = PRODUCT_CUSTOM_ADDONS.filter((a) =>
-    pdpSelectedAddons.includes(a.id)
-  ).reduce((sum, a) => sum + a.price, 0);
+  const addonsTotal = isBoxOnly
+    ? 0
+    : PRODUCT_CUSTOM_ADDONS.filter((a) => pdpSelectedAddons.includes(a.id)).reduce(
+        (sum, a) => sum + a.price,
+        0
+      );
 
   const unitTotal = product.price + addonsTotal + selectedWrap.price;
 
   const handleAddConfiguredToBag = () => {
+    const hasCustomWrap = selectedWrap.id !== GIFT_WRAP_OPTIONS[0].id;
+
+    if (isBoxOnly) {
+      const configuredBox = !hasCustomWrap
+        ? {
+            ...product,
+            customNote: 'Box / Basket Only (No products inside)'
+          }
+        : {
+            ...product,
+            id: `${product.id}-${selectedWrap.id}`,
+            name: `${product.name} (${selectedWrap.name})`,
+            price: unitTotal,
+            giftWrap: selectedWrap.name,
+            customNote: `Box / Basket Only | Gift Wrap: ${selectedWrap.name}`
+          };
+      addToCart(configuredBox, pdpQuantity);
+      setIsCartOpen(true);
+      return;
+    }
+
     const includedItems = product.contents.filter(
       (_, idx) => !excludedIndices.includes(idx)
     );
@@ -81,7 +106,6 @@ export default function ProductDetailPage({
     const chosenExtras = PRODUCT_CUSTOM_ADDONS.filter((a) =>
       pdpSelectedAddons.includes(a.id)
     );
-    const hasCustomWrap = selectedWrap.id !== GIFT_WRAP_OPTIONS[0].id;
     const isCustomized =
       chosenExtras.length > 0 || hasCustomWrap || excludedItems.length > 0;
 
@@ -159,7 +183,7 @@ export default function ProductDetailPage({
                 {product.badge}
               </span>
               <span className="text-xs font-semibold bg-black/25 px-3 py-1 rounded-full">
-                Net Weight: {product.weight}
+                {isBoxOnly ? `Size: ${product.weight}` : `Net Weight: ${product.weight}`}
               </span>
             </div>
 
@@ -229,212 +253,248 @@ export default function ProductDetailPage({
             </span>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
-                  Included Items Inside Hamper ({includedCount} of {product.contents.length} Included)
-                </h2>
-                <p className="text-xs text-[#6E7370] mt-0.5">
-                  Click any item to exclude or re-include it in your hamper
-                </p>
+          {isBoxOnly ? (
+            <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
+                    Box &amp; Basket Specifications
+                  </h2>
+                  <p className="text-xs text-[#6E7370] mt-0.5">
+                    Standalone luxury box / basket — delivered without any products inside
+                  </p>
+                </div>
+                <span className="text-[11px] font-semibold bg-[#FAF7F2] border border-[#E2DAC6] text-[#8E6D2F] px-2.5 py-1 rounded-full">
+                  Box / Basket Only
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                {excludedIndices.length > 0 ? (
-                  <>
-                    <span className="text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-1 rounded-full">
-                      {excludedIndices.length} Excluded
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                {(product.specs || []).map((spec, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#FAF7F2] p-3.5 rounded-xl border border-[#EFE8D8]"
+                  >
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#8E6D2F] block">
+                      {spec.label}
                     </span>
+                    <span className="font-semibold text-[#1B3B2B] block mt-0.5">
+                      {spec.value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
+                      Included Items Inside Hamper ({includedCount} of {product.contents.length} Included)
+                    </h2>
+                    <p className="text-xs text-[#6E7370] mt-0.5">
+                      Click any item to exclude or re-include it in your hamper
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {excludedIndices.length > 0 ? (
+                      <>
+                        <span className="text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-1 rounded-full">
+                          {excludedIndices.length} Excluded
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExcludedIndices([]);
+                            setExcludeWarning('');
+                          }}
+                          className="text-[11px] font-bold text-[#1B3B2B] hover:text-[#8E6D2F] underline"
+                        >
+                          Include All
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-[11px] text-[#8E6D2F] font-semibold">
+                        All items included
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {excludeWarning && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 rounded-xl">
+                    {excludeWarning}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+                  {product.contents.map((item, idx) => {
+                    const isExcluded = excludedIndices.includes(idx);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => toggleIncludedItem(idx)}
+                        className={`w-full text-left flex items-start justify-between gap-2.5 p-3 rounded-xl border transition ${
+                          isExcluded
+                            ? 'bg-rose-50/50 border-rose-200 text-[#8E8A82] hover:border-rose-300'
+                            : 'bg-[#FAF7F2] border-[#EFE8D8] text-[#2F3632] hover:border-[#1B3B2B]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2 min-w-0">
+                          {isExcluded ? (
+                            <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                          ) : (
+                            <CheckCircle2 className="w-4 h-4 text-[#1B3B2B] shrink-0 mt-0.5" />
+                          )}
+                          <span className={isExcluded ? 'line-through' : ''}>{item}</span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${
+                            isExcluded
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {isExcluded ? 'Excluded' : 'Included'}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
+                      Customized Items to Add (Optional Add-Ons)
+                    </h2>
+                    <p className="text-xs text-[#6E7370] mt-0.5">
+                      Select extra keepsakes or treats to pack inside this hamper
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold bg-[#FAF7F2] border border-[#E2DAC6] text-[#8E6D2F] px-2.5 py-1 rounded-full">
+                    {pdpSelectedAddons.length} Selected
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  {PRODUCT_CUSTOM_ADDONS.map((addon) => {
+                    const isSelected = pdpSelectedAddons.includes(addon.id);
+                    return (
+                      <button
+                        key={addon.id}
+                        type="button"
+                        onClick={() => togglePdpAddon(addon.id)}
+                        className={`p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 transition ${
+                          isSelected
+                            ? 'border-[#1B3B2B] bg-[#FAF7F2]'
+                            : 'border-[#E6DEC8] bg-white hover:border-[#C5A059]'
+                        }`}
+                      >
+                        <div>
+                          <span className="text-xs font-bold text-[#1B3B2B] block">
+                            {addon.name}
+                          </span>
+                          <span className="text-[11px] text-[#6E7370] block">
+                            {addon.note}
+                          </span>
+                          <span className="text-xs font-bold text-[#8E6D2F] mt-0.5 block">
+                            + {formatINR(addon.price)}
+                          </span>
+                        </div>
+                        <div
+                          className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-[#1B3B2B] text-[#FAF7F2]'
+                              : 'border border-[#CFC4AC]'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3 h-3" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
+                    Complimentary Gift Card Message
+                  </h2>
+                  <div className="inline-flex rounded-full bg-[#F4EFE4] p-1 border border-[#E2DAC6] text-xs font-semibold">
                     <button
                       type="button"
                       onClick={() => {
-                        setExcludedIndices([]);
-                        setExcludeWarning('');
+                        setGiftMessageMode('default');
+                        setGiftMessage(selectedDefaultMessage);
                       }}
-                      className="text-[11px] font-bold text-[#1B3B2B] hover:text-[#8E6D2F] underline"
+                      className={`px-3 py-1 rounded-full transition ${
+                        giftMessageMode === 'default'
+                          ? 'bg-[#1B3B2B] text-[#FAF7F2]'
+                          : 'text-[#4A4F4C]'
+                      }`}
                     >
-                      Include All
+                      Common Default Message
                     </button>
-                  </>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGiftMessageMode('custom');
+                        if (DEFAULT_GIFT_MESSAGES.includes(giftMessage)) {
+                          setGiftMessage('');
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full transition ${
+                        giftMessageMode === 'custom'
+                          ? 'bg-[#1B3B2B] text-[#FAF7F2]'
+                          : 'text-[#4A4F4C]'
+                      }`}
+                    >
+                      Write Custom Message
+                    </button>
+                  </div>
+                </div>
+
+                {giftMessageMode === 'default' ? (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-medium text-[#5A5F5C]">
+                      Choose a ready-to-print greeting card message:
+                    </label>
+                    <select
+                      value={selectedDefaultMessage}
+                      onChange={(e) => {
+                        setSelectedDefaultMessage(e.target.value);
+                        setGiftMessage(e.target.value);
+                      }}
+                      className="w-full bg-[#FAF7F2] border border-[#D8CEB8] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#1F2421] focus:outline-none focus:border-[#1B3B2B]"
+                    >
+                      {DEFAULT_GIFT_MESSAGES.map((msg, i) => (
+                        <option key={i} value={msg}>
+                          {msg}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EFE8D8] text-xs italic text-[#5C4D32]">
+                      Preview on Card: “{giftMessage}”
+                    </div>
+                  </div>
                 ) : (
-                  <span className="text-[11px] text-[#8E6D2F] font-semibold">
-                    All items included
-                  </span>
+                  <textarea
+                    rows={3}
+                    value={giftMessage}
+                    onChange={(e) => setGiftMessage(e.target.value)}
+                    placeholder="Type your personalized message here... We hand-calligraph it on gold-edged ivory cardstock."
+                    className="w-full text-xs sm:text-sm bg-[#FAF7F2] border border-[#D8CEB8] rounded-xl p-3.5 text-[#1F2421] focus:outline-none focus:border-[#1B3B2B]"
+                  />
                 )}
               </div>
-            </div>
-
-            {excludeWarning && (
-              <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 rounded-xl">
-                {excludeWarning}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
-              {product.contents.map((item, idx) => {
-                const isExcluded = excludedIndices.includes(idx);
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => toggleIncludedItem(idx)}
-                    className={`w-full text-left flex items-start justify-between gap-2.5 p-3 rounded-xl border transition ${
-                      isExcluded
-                        ? 'bg-rose-50/50 border-rose-200 text-[#8E8A82] hover:border-rose-300'
-                        : 'bg-[#FAF7F2] border-[#EFE8D8] text-[#2F3632] hover:border-[#1B3B2B]'
-                    }`}
-                  >
-                    <div className="flex items-start gap-2 min-w-0">
-                      {isExcluded ? (
-                        <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4 text-[#1B3B2B] shrink-0 mt-0.5" />
-                      )}
-                      <span className={isExcluded ? 'line-through' : ''}>{item}</span>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${
-                        isExcluded
-                          ? 'bg-rose-100 text-rose-700'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {isExcluded ? 'Excluded' : 'Included'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
-                  Customized Items to Add (Optional Add-Ons)
-                </h2>
-                <p className="text-xs text-[#6E7370] mt-0.5">
-                  Select extra keepsakes or treats to pack inside this hamper
-                </p>
-              </div>
-              <span className="text-[11px] font-semibold bg-[#FAF7F2] border border-[#E2DAC6] text-[#8E6D2F] px-2.5 py-1 rounded-full">
-                {pdpSelectedAddons.length} Selected
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              {PRODUCT_CUSTOM_ADDONS.map((addon) => {
-                const isSelected = pdpSelectedAddons.includes(addon.id);
-                return (
-                  <button
-                    key={addon.id}
-                    type="button"
-                    onClick={() => togglePdpAddon(addon.id)}
-                    className={`p-3.5 rounded-xl border text-left flex items-center justify-between gap-3 transition ${
-                      isSelected
-                        ? 'border-[#1B3B2B] bg-[#FAF7F2]'
-                        : 'border-[#E6DEC8] bg-white hover:border-[#C5A059]'
-                    }`}
-                  >
-                    <div>
-                      <span className="text-xs font-bold text-[#1B3B2B] block">
-                        {addon.name}
-                      </span>
-                      <span className="text-[11px] text-[#6E7370] block">
-                        {addon.note}
-                      </span>
-                      <span className="text-xs font-bold text-[#8E6D2F] mt-0.5 block">
-                        + {formatINR(addon.price)}
-                      </span>
-                    </div>
-                    <div
-                      className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                        isSelected
-                          ? 'bg-[#1B3B2B] text-[#FAF7F2]'
-                          : 'border border-[#CFC4AC]'
-                      }`}
-                    >
-                      {isSelected && <Check className="w-3 h-3" />}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
-                Complimentary Gift Card Message
-              </h2>
-              <div className="inline-flex rounded-full bg-[#F4EFE4] p-1 border border-[#E2DAC6] text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGiftMessageMode('default');
-                    setGiftMessage(selectedDefaultMessage);
-                  }}
-                  className={`px-3 py-1 rounded-full transition ${
-                    giftMessageMode === 'default'
-                      ? 'bg-[#1B3B2B] text-[#FAF7F2]'
-                      : 'text-[#4A4F4C]'
-                  }`}
-                >
-                  Common Default Message
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGiftMessageMode('custom');
-                    if (DEFAULT_GIFT_MESSAGES.includes(giftMessage)) {
-                      setGiftMessage('');
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-full transition ${
-                    giftMessageMode === 'custom'
-                      ? 'bg-[#1B3B2B] text-[#FAF7F2]'
-                      : 'text-[#4A4F4C]'
-                  }`}
-                >
-                  Write Custom Message
-                </button>
-              </div>
-            </div>
-
-            {giftMessageMode === 'default' ? (
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-[#5A5F5C]">
-                  Choose a ready-to-print greeting card message:
-                </label>
-                <select
-                  value={selectedDefaultMessage}
-                  onChange={(e) => {
-                    setSelectedDefaultMessage(e.target.value);
-                    setGiftMessage(e.target.value);
-                  }}
-                  className="w-full bg-[#FAF7F2] border border-[#D8CEB8] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#1F2421] focus:outline-none focus:border-[#1B3B2B]"
-                >
-                  {DEFAULT_GIFT_MESSAGES.map((msg, i) => (
-                    <option key={i} value={msg}>
-                      {msg}
-                    </option>
-                  ))}
-                </select>
-                <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#EFE8D8] text-xs italic text-[#5C4D32]">
-                  Preview on Card: “{giftMessage}”
-                </div>
-              </div>
-            ) : (
-              <textarea
-                rows={3}
-                value={giftMessage}
-                onChange={(e) => setGiftMessage(e.target.value)}
-                placeholder="Type your personalized message here... We hand-calligraph it on gold-edged ivory cardstock."
-                className="w-full text-xs sm:text-sm bg-[#FAF7F2] border border-[#D8CEB8] rounded-xl p-3.5 text-[#1F2421] focus:outline-none focus:border-[#1B3B2B]"
-              />
-            )}
-          </div>
+            </>
+          )}
 
           <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -507,7 +567,7 @@ export default function ProductDetailPage({
           <div className="bg-white rounded-2xl p-5 border border-[#E5DEC9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#6E7370] block mb-1.5">
-                Hamper Quantity
+                {isBoxOnly ? 'Quantity' : 'Hamper Quantity'}
               </span>
               <div className="inline-flex items-center border border-[#CFC4AC] rounded-full bg-[#FAF7F2] px-2 py-1">
                 <button

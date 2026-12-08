@@ -240,7 +240,7 @@ export default function Header({
                     activeView === 'storefront' && selectedCategory === category;
                   const count = categoryCounts[category] || 0;
                   const isBuilderTab = category === 'Make Your Own Hamper';
-                  const isEmptyBoxesTab = category === 'Empty Gift Boxes & Baskets';
+                  const isEmptyBoxesTab = category === 'Trunks & Baskets';
 
                   return (
                     <button
