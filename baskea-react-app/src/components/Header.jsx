@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Search,
   X,
@@ -8,7 +8,9 @@ import {
   Sparkles,
   Package,
   Lock,
-  ExternalLink
+  ExternalLink,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { CATEGORIES } from '../data/catalogData';
 
@@ -33,6 +35,33 @@ export default function Header({
   setIsCartOpen,
   cartCount
 }) {
+  const categoryNavRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const updateCategoryScrollState = () => {
+    const el = categoryNavRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    updateCategoryScrollState();
+    const timer = setTimeout(updateCategoryScrollState, 120);
+    window.addEventListener('resize', updateCategoryScrollState);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateCategoryScrollState);
+    };
+  }, [activeView]);
+
+  const scrollCategoryTabs = (direction) => {
+    const el = categoryNavRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 260, behavior: 'smooth' });
+  };
+
   return (
     <>
       <div className="bg-[#1B3B2B] text-[#FAF7F2] text-xs py-2 px-4 text-center tracking-wide border-b border-[#C5A059]/30">
@@ -230,10 +259,25 @@ export default function Header({
           </div>
 
           <div className="border-t border-[#EAE2D0] bg-[#F6F1E7]/90">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              {canScrollLeft && (
+                <div className="absolute left-0 sm:left-2 lg:left-4 top-0 bottom-0 z-10 flex items-center pl-1.5 pr-4 bg-gradient-to-r from-[#F6F1E7] via-[#F6F1E7]/95 to-transparent pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={() => scrollCategoryTabs(-1)}
+                    aria-label="Scroll categories left"
+                    className="pointer-events-auto w-7 h-7 rounded-full bg-[#1B3B2B] hover:bg-[#274F3B] text-[#C5A059] border border-[#C5A059]/60 shadow-md flex items-center justify-center transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
               <nav
+                ref={categoryNavRef}
+                onScroll={updateCategoryScrollState}
                 aria-label="Product Categories"
-                className="flex items-center lg:justify-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar"
+                className="flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar scroll-smooth"
               >
                 {CATEGORIES.map((category) => {
                   const isActive =
@@ -246,7 +290,7 @@ export default function Header({
                     <button
                       key={category}
                       onClick={() => handleSelectCategoryTab(category, true)}
-                      className={`group relative flex items-center gap-1.5 px-3.5 py-3 text-xs sm:text-[13px] whitespace-nowrap transition-colors border-b-2 ${
+                      className={`group relative flex items-center gap-1.5 px-3.5 py-3 text-xs sm:text-[13px] whitespace-nowrap transition-colors border-b-2 shrink-0 ${
                         isActive
                           ? 'border-[#C5A059] text-[#1B3B2B] font-bold bg-white/60'
                           : 'border-transparent text-[#464B48] hover:text-[#1B3B2B] hover:bg-white/40 font-medium'
@@ -280,6 +324,19 @@ export default function Header({
                   );
                 })}
               </nav>
+
+              {canScrollRight && (
+                <div className="absolute right-0 sm:right-2 lg:right-4 top-0 bottom-0 z-10 flex items-center pr-1.5 pl-4 bg-gradient-to-l from-[#F6F1E7] via-[#F6F1E7]/95 to-transparent pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={() => scrollCategoryTabs(1)}
+                    aria-label="Scroll categories right"
+                    className="pointer-events-auto w-7 h-7 rounded-full bg-[#1B3B2B] hover:bg-[#274F3B] text-[#C5A059] border border-[#C5A059]/60 shadow-md flex items-center justify-center transition"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
