@@ -32,6 +32,7 @@ import {
   OrderConfirmationModal
 } from './components/OwnerAndReceiptModals';
 import AiConciergeChat from './components/AiConciergeChat';
+import PolicyModals from './components/PolicyModals';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const CUSTOMER_TOKEN_STORAGE_KEY = 'baskea_customer_token_v1';
@@ -71,7 +72,7 @@ export default function App() {
   const [pdpSelectedAddons, setPdpSelectedAddons] = useState([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [, setPolicyModal] = useState(null);
+  const [policyModal, setPolicyModal] = useState(null);
   const [toastNotification, setToastNotification] = useState(null);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -1568,6 +1569,12 @@ Guidelines:
         handleSendChatMessage={handleSendChatMessage}
         openProductDetailPage={openProductDetailPage}
         addToCart={addToCart}
+      />
+
+      <PolicyModals
+        activePolicy={policyModal}
+        onChangePolicy={(nextPolicy) => setPolicyModal(nextPolicy)}
+        onClose={() => setPolicyModal(null)}
       />
     </div>
   );
