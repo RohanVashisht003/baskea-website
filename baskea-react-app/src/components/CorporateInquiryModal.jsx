@@ -149,7 +149,7 @@ export default function CorporateInquiryModal({
               Báskea Corporate &amp; Bulk Concierge
             </span>
             <h3 className="font-serif-editorial text-2xl sm:text-3xl font-bold mt-0.5">
-              Request Corporate Catalogue
+              Request Catalogue
             </h3>
           </div>
           <button
@@ -384,7 +384,7 @@ export default function CorporateInquiryModal({
               )}
               {isSubmitting
                 ? 'Submitting Request...'
-                : 'Submit Corporate Catalogue Request'}
+                : 'Submit Catalogue Request'}
             </button>
           </form>
         )}

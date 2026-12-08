@@ -1426,7 +1426,7 @@ Guidelines:
                     onClick={() => setCorporateModalOpen(true)}
                     className="bg-[#C5A059] hover:bg-[#D5B16B] text-[#1B3B2B] font-bold text-sm px-6 py-3.5 rounded-full transition"
                   >
-                    Request Corporate Catalogue
+                    Request Catalogue
                   </button>
                 </div>
               </div>
