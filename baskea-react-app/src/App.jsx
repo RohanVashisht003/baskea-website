@@ -33,6 +33,7 @@ import {
 } from './components/OwnerAndReceiptModals';
 import AiConciergeChat from './components/AiConciergeChat';
 import PolicyModals from './components/PolicyModals';
+import CorporateInquiryModal from './components/CorporateInquiryModal';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 const CUSTOMER_TOKEN_STORAGE_KEY = 'baskea_customer_token_v1';
@@ -73,6 +74,8 @@ export default function App() {
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [policyModal, setPolicyModal] = useState(null);
+  const [corporateModalOpen, setCorporateModalOpen] = useState(false);
+  const [corporateInquiries, setCorporateInquiries] = useState([]);
   const [toastNotification, setToastNotification] = useState(null);
 
   const [isChatOpen, setIsChatOpen] = useState(false);
@@ -281,6 +284,22 @@ Guidelines:
     fetchOrders();
   }, []);
 
+  const fetchCorporateInquiries = async (tokenOverride) => {
+    const token = tokenOverride || sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/corporate-inquiries`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (res.ok && data?.success && Array.isArray(data.inquiries)) {
+        setCorporateInquiries(data.inquiries);
+      }
+    } catch (err) {
+      console.error('Error loading corporate inquiries:', err);
+    }
+  };
+
   useEffect(() => {
     localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     const savedToken = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
@@ -294,6 +313,7 @@ Guidelines:
         if (data?.success && data.owner) {
           setIsOwnerAuthenticated(true);
           setOwnerProfile(data.owner);
+          fetchCorporateInquiries(savedToken);
         } else {
           sessionStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
         }
@@ -469,6 +489,7 @@ Guidelines:
     localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     if (token) {
       sessionStorage.setItem(OWNER_TOKEN_STORAGE_KEY, token);
+      fetchCorporateInquiries(token);
     }
     setOwnerProfile(owner || null);
     setIsOwnerAuthenticated(true);
@@ -485,9 +506,56 @@ Guidelines:
     localStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     sessionStorage.removeItem(OWNER_TOKEN_STORAGE_KEY);
     setOwnerProfile(null);
+    setCorporateInquiries([]);
     setIsOwnerAuthenticated(false);
     setActiveView('storefront');
     showToast('Exited Owner Portal — Returned to Client Storefront');
+  };
+
+  const handleCorporateStatusChange = async (id, nextStatus) => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/corporate-inquiries/${id}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not update inquiry status.');
+        return;
+      }
+      setCorporateInquiries((prev) =>
+        prev.map((item) => (item._id === id ? { ...item, status: nextStatus } : item))
+      );
+      showToast(`Updated corporate inquiry status to "${nextStatus}"`);
+    } catch {
+      showToast('Could not update inquiry status.');
+    }
+  };
+
+  const handleDeleteCorporateInquiry = async (id, label) => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/corporate-inquiries/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not delete corporate inquiry.');
+        return;
+      }
+      setCorporateInquiries((prev) => prev.filter((item) => item._id !== id));
+      showToast(`Deleted corporate inquiry ${label || ''}`);
+    } catch {
+      showToast('Could not delete corporate inquiry.');
+    }
   };
 
   const customerOrders = useMemo(() => {
@@ -1355,7 +1423,7 @@ Guidelines:
                 </div>
                 <div className="flex flex-wrap gap-3 shrink-0">
                   <button
-                    onClick={() => setPolicyModal('contact')}
+                    onClick={() => setCorporateModalOpen(true)}
                     className="bg-[#C5A059] hover:bg-[#D5B16B] text-[#1B3B2B] font-bold text-sm px-6 py-3.5 rounded-full transition"
                   >
                     Request Corporate Catalogue
@@ -1382,6 +1450,9 @@ Guidelines:
           handleStatusChange={handleStatusChange}
           handleDeleteOrder={handleDeleteOrder}
           handleBulkDeleteOrders={handleBulkDeleteOrders}
+          corporateInquiries={corporateInquiries}
+          handleCorporateStatusChange={handleCorporateStatusChange}
+          handleDeleteCorporateInquiry={handleDeleteCorporateInquiry}
           setActiveView={setActiveView}
         />
       )}
@@ -1574,7 +1645,24 @@ Guidelines:
       <PolicyModals
         activePolicy={policyModal}
         onChangePolicy={(nextPolicy) => setPolicyModal(nextPolicy)}
+        onOpenCorporateModal={() => {
+          setPolicyModal(null);
+          setCorporateModalOpen(true);
+        }}
         onClose={() => setPolicyModal(null)}
+      />
+
+      <CorporateInquiryModal
+        isOpen={corporateModalOpen}
+        onClose={() => setCorporateModalOpen(false)}
+        apiUrl={API_URL}
+        customerProfile={customerProfile}
+        onSubmitted={(inq) => {
+          if (isOwnerAuthenticated && inq) {
+            setCorporateInquiries((prev) => [inq, ...prev]);
+          }
+          showToast(`Corporate Catalogue Request ${inq?.inquiryId || ''} submitted!`);
+        }}
       />
     </div>
   );

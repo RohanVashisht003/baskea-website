@@ -3,6 +3,9 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const Order = require('./models/Order');
+const Owner = require('./models/Owner');
+const CorporateInquiry = require('./models/CorporateInquiry');
+const { sendCorporateInquiryEmail } = require('./utils/mailer');
 const ownerAuthRoutes = require('./routes/ownerAuth');
 const customerAuthRoutes = require('./routes/customerAuth');
 
@@ -417,6 +420,119 @@ app.delete('/api/orders/:id', ownerAuthRoutes.requireOwnerAuth, async (req, res)
   } catch (err) {
     console.error('Delete order error:', err);
     res.status(500).json({ success: false, message: err.message || 'Failed to delete order' });
+  }
+});
+
+app.post('/api/corporate-inquiries', async (req, res) => {
+  try {
+    const personName = String(req.body.personName || '').trim();
+    const corporateName = String(req.body.corporateName || '').trim();
+    const phone = String(req.body.phone || '').replace(/\D/g, '').slice(0, 10);
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const address = String(req.body.address || '').trim();
+    const quantity = String(req.body.quantity || '').trim();
+    const requirement = String(req.body.requirement || '').trim();
+
+    if (!personName) {
+      return res.status(400).json({ success: false, message: 'Please enter the enquiring person name.' });
+    }
+    if (!corporateName) {
+      return res.status(400).json({ success: false, message: 'Please enter your corporate / company name.' });
+    }
+    if (phone.length !== 10) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid 10-digit contact number.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid business email address.' });
+    }
+    if (!address) {
+      return res.status(400).json({ success: false, message: 'Please enter your office or delivery address.' });
+    }
+    if (!quantity) {
+      return res.status(400).json({ success: false, message: 'Please specify the estimated quantity.' });
+    }
+    if (!requirement) {
+      return res.status(400).json({ success: false, message: 'Please describe your gifting requirement.' });
+    }
+
+    const inquiryId = `CORP-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+    const inquiry = await CorporateInquiry.create({
+      inquiryId,
+      personName,
+      corporateName,
+      phone,
+      email,
+      address,
+      quantity,
+      requirement,
+      status: 'New',
+      createdAtMs: Date.now(),
+    });
+
+    // Notify owner asynchronously (do not fail inquiry submission if email is slow)
+    Owner.findOne({}, { email: 1 })
+      .lean()
+      .then((owner) => {
+        const notifyTo = owner?.email || (process.env.SMTP_USER || '').trim();
+        if (notifyTo) {
+          return sendCorporateInquiryEmail({ to: notifyTo, inquiry });
+        }
+      })
+      .catch((mailErr) => console.error('Corporate inquiry alert email error:', mailErr.message));
+
+    res.status(201).json({
+      success: true,
+      message: 'Corporate catalogue request submitted successfully.',
+      inquiry,
+    });
+  } catch (err) {
+    console.error('Create corporate inquiry error:', err);
+    res.status(500).json({
+      success: false,
+      message: err.message || 'Could not submit inquiry right now.',
+    });
+  }
+});
+
+app.get('/api/corporate-inquiries', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const list = await CorporateInquiry.find().sort({ createdAtMs: -1, _id: -1 }).lean();
+    res.json({ success: true, inquiries: list });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.patch('/api/corporate-inquiries/:id/status', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const nextStatus = String(req.body.status || '').trim();
+    const allowed = ['New', 'Contacted', 'Quoted', 'Confirmed', 'Closed'];
+    if (!allowed.includes(nextStatus)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value.' });
+    }
+    const updated = await CorporateInquiry.findByIdAndUpdate(
+      req.params.id,
+      { status: nextStatus },
+      { new: true }
+    );
+    if (!updated) {
+      return res.status(404).json({ success: false, message: 'Inquiry not found.' });
+    }
+    res.json({ success: true, inquiry: updated });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+app.delete('/api/corporate-inquiries/:id', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const deleted = await CorporateInquiry.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Inquiry not found.' });
+    }
+    res.json({ success: true, deletedId: deleted._id.toString() });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
 });
 

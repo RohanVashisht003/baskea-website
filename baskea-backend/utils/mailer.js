@@ -153,8 +153,57 @@ async function sendCustomerOtpEmail({ to, otp, purpose, fullName, loginId }) {
   });
 }
 
+async function sendCorporateInquiryEmail({ to, inquiry }) {
+  if (!isSmtpConfigured() || !to) return;
+
+  const transporter = createTransporter();
+  const fromAddress =
+    (process.env.SMTP_FROM || '').trim() ||
+    `Báskea Corporate Concierge <${process.env.SMTP_USER.trim()}>`;
+
+  const subject = `New Corporate Catalogue Inquiry (${inquiry.inquiryId}) — ${inquiry.corporateName}`;
+  const html = `
+    <div style="font-family: Georgia, serif; background: #FAF7F2; padding: 28px; color: #1B3B2B;">
+      <div style="max-width: 540px; margin: 0 auto; background: #FFFFFF; border: 1px solid #C5A059; border-radius: 16px; overflow: hidden;">
+        <div style="background: #152D21; color: #FAF7F2; padding: 22px 26px;">
+          <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #C5A059; font-family: Arial, sans-serif;">
+            Báskea Corporate Lead
+          </div>
+          <h1 style="margin: 6px 0 0; font-size: 20px;">${inquiry.corporateName}</h1>
+          <div style="font-size: 12px; color: #D7DFDA; margin-top: 4px; font-family: Arial, sans-serif;">
+            Reference: <strong>${inquiry.inquiryId}</strong>
+          </div>
+        </div>
+        <div style="padding: 24px 26px; font-family: Arial, sans-serif; color: #2F3632; font-size: 13px; line-height: 1.65;">
+          <table style="width: 100%; border-collapse: collapse;">
+            <tr><td style="padding: 6px 0; color: #6E7370; width: 145px;">Enquiring Person:</td><td style="padding: 6px 0; font-weight: bold;">${inquiry.personName}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370;">Corporate Name:</td><td style="padding: 6px 0; font-weight: bold;">${inquiry.corporateName}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370;">Phone:</td><td style="padding: 6px 0;">+91 ${inquiry.phone}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370;">Email:</td><td style="padding: 6px 0;">${inquiry.email}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370;">Estimated Quantity:</td><td style="padding: 6px 0; font-weight: bold; color: #1B3B2B;">${inquiry.quantity}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370; vertical-align: top;">Address:</td><td style="padding: 6px 0;">${inquiry.address}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6E7370; vertical-align: top;">Requirement:</td><td style="padding: 6px 0;">${inquiry.requirement}</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const text = `New Báskea Corporate Inquiry (${inquiry.inquiryId})\n\nPerson: ${inquiry.personName}\nCompany: ${inquiry.corporateName}\nPhone: +91 ${inquiry.phone}\nEmail: ${inquiry.email}\nQuantity: ${inquiry.quantity}\nAddress: ${inquiry.address}\nRequirement: ${inquiry.requirement}`;
+
+  await transporter.sendMail({
+    from: fromAddress,
+    to,
+    replyTo: inquiry.email,
+    subject,
+    text,
+    html,
+  });
+}
+
 module.exports = {
   isSmtpConfigured,
   sendOwnerOtpEmail,
   sendCustomerOtpEmail,
+  sendCorporateInquiryEmail,
 };

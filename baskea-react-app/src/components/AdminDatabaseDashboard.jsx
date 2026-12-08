@@ -15,7 +15,11 @@ import {
   ChevronUp,
   X,
   MapPin,
-  ExternalLink
+  ExternalLink,
+  Building2,
+  Phone,
+  Mail,
+  MessageCircle
 } from 'lucide-react';
 import { formatINR } from '../utils/formatters';
 
@@ -118,8 +122,12 @@ export default function AdminDatabaseDashboard({
   handleStatusChange,
   handleDeleteOrder,
   handleBulkDeleteOrders,
+  corporateInquiries = [],
+  handleCorporateStatusChange,
+  handleDeleteCorporateInquiry,
   setActiveView
 }) {
+  const [adminTab, setAdminTab] = useState('orders'); // 'orders' | 'corporate'
   const today = new Date();
   const todayKey = toDateKey(today);
 
@@ -395,6 +403,178 @@ export default function AdminDatabaseDashboard({
         </div>
       </div>
 
+      {/* Top Portal Section Switcher: Orders vs Corporate Inquiries */}
+      <div className="inline-flex items-center bg-[#EFE9DC] p-1.5 rounded-2xl border border-[#DCD2BC] mb-6 gap-1">
+        <button
+          type="button"
+          onClick={() => setAdminTab('orders')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
+            adminTab === 'orders'
+              ? 'bg-[#1B3B2B] text-[#FAF7F2] shadow-sm'
+              : 'text-[#4F5451] hover:text-[#1B3B2B]'
+          }`}
+        >
+          <Database className="w-4 h-4 text-[#C5A059]" />
+          Storefront Orders
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full ${
+              adminTab === 'orders'
+                ? 'bg-[#C5A059] text-[#1B3B2B]'
+                : 'bg-white text-[#1B3B2B]'
+            }`}
+          >
+            {allOrders.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setAdminTab('corporate')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
+            adminTab === 'corporate'
+              ? 'bg-[#1B3B2B] text-[#FAF7F2] shadow-sm'
+              : 'text-[#4F5451] hover:text-[#1B3B2B]'
+          }`}
+        >
+          <Building2 className="w-4 h-4 text-[#C5A059]" />
+          Corporate Inquiries
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full ${
+              adminTab === 'corporate'
+                ? 'bg-[#C5A059] text-[#1B3B2B]'
+                : 'bg-white text-[#1B3B2B]'
+            }`}
+          >
+            {corporateInquiries.length}
+          </span>
+        </button>
+      </div>
+
+      {adminTab === 'corporate' ? (
+        <div className="bg-white rounded-2xl border border-[#E5DEC9] shadow-sm overflow-hidden">
+          {corporateInquiries.length === 0 ? (
+            <div className="p-12 text-center space-y-3">
+              <Building2 className="w-10 h-10 text-[#C5A059] mx-auto" />
+              <h3 className="font-serif-editorial text-2xl font-bold text-[#1B3B2B]">
+                No Corporate Catalogue Requests Yet
+              </h3>
+              <p className="text-sm text-[#5A5F5C] max-w-md mx-auto">
+                Whenever someone submits the Request Corporate Catalogue form on
+                your storefront, their company details, quantity, and requirement
+                will appear right here and be emailed to you.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#F4EFE4] border-b border-[#E5DEC9] text-[11px] uppercase tracking-wider text-[#524B3E] font-bold">
+                    <th className="py-3.5 px-4">Inquiry ID &amp; Date</th>
+                    <th className="py-3.5 px-4">Company &amp; Enquirer</th>
+                    <th className="py-3.5 px-4">Address</th>
+                    <th className="py-3.5 px-4">Quantity &amp; Requirement</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFE8D8] text-xs">
+                  {corporateInquiries.map((inq) => (
+                    <tr key={inq._id || inq.inquiryId} className="hover:bg-[#FAF7F2]/70 align-top">
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <span className="font-bold text-[#1B3B2B] text-sm block">
+                          {inq.inquiryId}
+                        </span>
+                        <span className="text-[11px] text-[#78756E] block mt-0.5">
+                          {formatOrderTimestamp(inq)}
+                        </span>
+                      </td>
+
+                      <td className="py-4 px-4">
+                        <span className="font-bold text-[#1B3B2B] text-sm block">
+                          {inq.corporateName}
+                        </span>
+                        <span className="font-semibold text-[#2F3632] block mt-0.5">
+                          {inq.personName}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                          <a
+                            href={`tel:+91${inq.phone}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1B3B2B] hover:underline"
+                          >
+                            <Phone className="w-3 h-3 text-[#8E6D2F]" />
+                            +91 {inq.phone}
+                          </a>
+                          <a
+                            href={`https://wa.me/91${inq.phone}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                          >
+                            <MessageCircle className="w-3 h-3" />
+                            WhatsApp
+                          </a>
+                        </div>
+                        <a
+                          href={`mailto:${inq.email}`}
+                          className="inline-flex items-center gap-1 text-[11px] text-[#6E7370] hover:text-[#1B3B2B] mt-0.5"
+                        >
+                          <Mail className="w-3 h-3" />
+                          {inq.email}
+                        </a>
+                      </td>
+
+                      <td className="py-4 px-4 max-w-[200px] text-[#2F3632]">
+                        {inq.address}
+                      </td>
+
+                      <td className="py-4 px-4 max-w-[280px]">
+                        <span className="inline-block bg-[#F4EFE4] border border-[#DFD5BE] text-[#1B3B2B] font-bold text-[11px] px-2.5 py-0.5 rounded-full mb-1.5">
+                          Qty: {inq.quantity}
+                        </span>
+                        <p className="text-[#2F3632] leading-relaxed">
+                          {inq.requirement}
+                        </p>
+                      </td>
+
+                      <td className="py-4 px-4 whitespace-nowrap">
+                        <select
+                          value={inq.status || 'New'}
+                          onChange={(e) =>
+                            handleCorporateStatusChange &&
+                            handleCorporateStatusChange(inq._id, e.target.value)
+                          }
+                          className="bg-white border border-[#D4C9B2] rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#1B3B2B] focus:outline-none focus:border-[#1B3B2B]"
+                        >
+                          <option value="New">New</option>
+                          <option value="Contacted">Contacted</option>
+                          <option value="Quoted">Quoted</option>
+                          <option value="Confirmed">Confirmed</option>
+                          <option value="Closed">Closed</option>
+                        </select>
+                      </td>
+
+                      <td className="py-4 px-4 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDeleteCorporateInquiry &&
+                            handleDeleteCorporateInquiry(inq._id, inq.inquiryId)
+                          }
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         <div className="bg-white p-5 rounded-2xl border border-[#E5DEC9] shadow-sm">
@@ -1016,6 +1196,8 @@ export default function AdminDatabaseDashboard({
           </div>
         )}
       </div>
+        </>
+      )}
 
       {/* Delete Confirmation Modal (Single / Selected / All) */}
       {deleteDialog && (

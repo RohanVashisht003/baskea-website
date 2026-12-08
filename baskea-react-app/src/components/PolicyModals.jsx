@@ -20,7 +20,12 @@ const POLICY_TABS = [
   { id: 'contact', label: 'Shipping & Contact Us', icon: Truck }
 ];
 
-export default function PolicyModals({ activePolicy, onChangePolicy, onClose }) {
+export default function PolicyModals({
+  activePolicy,
+  onChangePolicy,
+  onOpenCorporateModal,
+  onClose
+}) {
   useEffect(() => {
     if (!activePolicy) return;
     const onKeyDown = (e) => {
@@ -474,6 +479,16 @@ export default function PolicyModals({ activePolicy, onChangePolicy, onClose }) 
                     <Mail className="w-3.5 h-3.5 text-[#8E6D2F]" />
                     concierge@baskea.in
                   </a>
+                  {onOpenCorporateModal && (
+                    <button
+                      type="button"
+                      onClick={onOpenCorporateModal}
+                      className="inline-flex items-center gap-2 bg-[#C5A059] hover:bg-[#D5B16B] text-[#1B3B2B] text-xs font-bold px-4 py-2.5 rounded-full transition shadow-sm"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      Request Corporate Catalogue
+                    </button>
+                  )}
                 </div>
               </div>
             </>
