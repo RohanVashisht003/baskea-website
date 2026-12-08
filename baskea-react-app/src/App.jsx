@@ -773,6 +773,7 @@ Guidelines:
         name: item.product.name,
         price: item.product.price,
         quantity: item.quantity,
+        customNote: item.product.customNote || '',
         lineTotal: item.product.price * item.quantity
       })),
       itemSummary: cart.map((i) => `${i.quantity}x ${i.product.name}`).join(' | '),

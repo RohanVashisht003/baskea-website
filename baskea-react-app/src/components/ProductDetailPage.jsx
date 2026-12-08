@@ -6,6 +6,7 @@ import {
   Award,
   ShieldCheck,
   CheckCircle2,
+  XCircle,
   Sparkles,
   Check,
   Minus,
@@ -36,10 +37,30 @@ export default function ProductDetailPage({
   setIsCartOpen
 }) {
   const [selectedWrapId, setSelectedWrapId] = useState(GIFT_WRAP_OPTIONS[0].id);
+  const [excludedIndices, setExcludedIndices] = useState([]);
+  const [excludeWarning, setExcludeWarning] = useState('');
 
   useEffect(() => {
     setSelectedWrapId(GIFT_WRAP_OPTIONS[0].id);
+    setExcludedIndices([]);
+    setExcludeWarning('');
   }, [product.id]);
+
+  const toggleIncludedItem = (idx) => {
+    setExcludeWarning('');
+    setExcludedIndices((prev) => {
+      if (prev.includes(idx)) {
+        return prev.filter((i) => i !== idx);
+      }
+      if (product.contents.length - prev.length <= 1) {
+        setExcludeWarning('At least 1 item must remain included in the hamper.');
+        return prev;
+      }
+      return [...prev, idx].sort((a, b) => a - b);
+    });
+  };
+
+  const includedCount = product.contents.length - excludedIndices.length;
 
   const selectedWrap =
     GIFT_WRAP_OPTIONS.find((w) => w.id === selectedWrapId) || GIFT_WRAP_OPTIONS[0];
@@ -51,13 +72,23 @@ export default function ProductDetailPage({
   const unitTotal = product.price + addonsTotal + selectedWrap.price;
 
   const handleAddConfiguredToBag = () => {
+    const includedItems = product.contents.filter(
+      (_, idx) => !excludedIndices.includes(idx)
+    );
+    const excludedItems = product.contents.filter((_, idx) =>
+      excludedIndices.includes(idx)
+    );
     const chosenExtras = PRODUCT_CUSTOM_ADDONS.filter((a) =>
       pdpSelectedAddons.includes(a.id)
     );
     const hasCustomWrap = selectedWrap.id !== GIFT_WRAP_OPTIONS[0].id;
-    const isCustomized = chosenExtras.length > 0 || hasCustomWrap;
+    const isCustomized =
+      chosenExtras.length > 0 || hasCustomWrap || excludedItems.length > 0;
 
     const suffixParts = [];
+    if (excludedItems.length > 0) {
+      suffixParts.push(`${excludedItems.length} Excluded`);
+    }
     if (chosenExtras.length > 0) {
       suffixParts.push(`+${chosenExtras.length} Add-on${chosenExtras.length > 1 ? 's' : ''}`);
     }
@@ -65,19 +96,32 @@ export default function ProductDetailPage({
       suffixParts.push(selectedWrap.name);
     }
 
+    const noteParts = [];
+    if (excludedItems.length > 0) {
+      noteParts.push(`Excluded: ${excludedItems.join(', ')}`);
+    }
+    if (chosenExtras.length > 0) {
+      noteParts.push(`Add-ons: ${chosenExtras.map((e) => e.name).join(', ')}`);
+    }
+    if (hasCustomWrap) {
+      noteParts.push(`Gift Wrap: ${selectedWrap.name}`);
+    }
+
     const configuredProduct = !isCustomized
       ? product
       : {
           ...product,
-          id: `${product.id}-custom-${pdpSelectedAddons
+          id: `${product.id}-custom-ex${excludedIndices.join('_')}-ad${pdpSelectedAddons
             .slice()
             .sort()
-            .join('-')}-${selectedWrap.id}`,
+            .join('_')}-${selectedWrap.id}`,
           name: `${product.name} (${suffixParts.join(' • ')})`,
           price: unitTotal,
           giftWrap: selectedWrap.name,
+          excludedItems,
+          customNote: noteParts.join(' | '),
           contents: [
-            ...product.contents,
+            ...includedItems,
             ...chosenExtras.map((e) => `+ Custom: ${e.name}`),
             `Gift Wrap: ${selectedWrap.name}`
           ]
@@ -185,26 +229,82 @@ export default function ProductDetailPage({
             </span>
           </div>
 
-          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9]">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
-                Included Items Inside Hamper ({product.contents.length} Items)
-              </h2>
-              <span className="text-[11px] text-[#8E6D2F] font-semibold">
-                Pre-curated in keepsake box
-              </span>
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-bold uppercase tracking-widest text-[#1B3B2B]">
+                  Included Items Inside Hamper ({includedCount} of {product.contents.length} Included)
+                </h2>
+                <p className="text-xs text-[#6E7370] mt-0.5">
+                  Click any item to exclude or re-include it in your hamper
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {excludedIndices.length > 0 ? (
+                  <>
+                    <span className="text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-1 rounded-full">
+                      {excludedIndices.length} Excluded
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExcludedIndices([]);
+                        setExcludeWarning('');
+                      }}
+                      className="text-[11px] font-bold text-[#1B3B2B] hover:text-[#8E6D2F] underline"
+                    >
+                      Include All
+                    </button>
+                  </>
+                ) : (
+                  <span className="text-[11px] text-[#8E6D2F] font-semibold">
+                    All items included
+                  </span>
+                )}
+              </div>
             </div>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm text-[#2F3632]">
-              {product.contents.map((item, idx) => (
-                <li
-                  key={idx}
-                  className="flex items-start gap-2 bg-[#FAF7F2] p-2.5 rounded-xl border border-[#EFE8D8]"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#1B3B2B] shrink-0 mt-0.5" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
+
+            {excludeWarning && (
+              <div className="bg-amber-50 border border-amber-200 text-amber-900 text-xs px-3 py-2 rounded-xl">
+                {excludeWarning}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs sm:text-sm">
+              {product.contents.map((item, idx) => {
+                const isExcluded = excludedIndices.includes(idx);
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => toggleIncludedItem(idx)}
+                    className={`w-full text-left flex items-start justify-between gap-2.5 p-3 rounded-xl border transition ${
+                      isExcluded
+                        ? 'bg-rose-50/50 border-rose-200 text-[#8E8A82] hover:border-rose-300'
+                        : 'bg-[#FAF7F2] border-[#EFE8D8] text-[#2F3632] hover:border-[#1B3B2B]'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2 min-w-0">
+                      {isExcluded ? (
+                        <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 text-[#1B3B2B] shrink-0 mt-0.5" />
+                      )}
+                      <span className={isExcluded ? 'line-through' : ''}>{item}</span>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 mt-0.5 ${
+                        isExcluded
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-emerald-100 text-emerald-800'
+                      }`}
+                    >
+                      {isExcluded ? 'Excluded' : 'Included'}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="bg-white rounded-2xl p-5 sm:p-6 border border-[#E5DEC9] space-y-3">

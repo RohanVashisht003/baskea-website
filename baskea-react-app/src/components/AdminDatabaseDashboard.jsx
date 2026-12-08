@@ -937,10 +937,17 @@ export default function AdminDatabaseDashboard({
                       </td>
 
                       <td className="py-4 px-4 max-w-[240px]">
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           {(order.items || []).map((it, i) => (
-                            <div key={i} className="font-medium text-[#1F2421]">
-                              {it.quantity}× {it.name}
+                            <div key={i}>
+                              <div className="font-medium text-[#1F2421]">
+                                {it.quantity}× {it.name}
+                              </div>
+                              {it.customNote && (
+                                <div className="text-[11px] text-rose-800 bg-rose-50/70 border border-rose-200/80 rounded-md px-2 py-1 mt-0.5 leading-snug">
+                                  {it.customNote}
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>

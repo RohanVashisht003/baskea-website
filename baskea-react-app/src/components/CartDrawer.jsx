@@ -107,6 +107,11 @@ export default function CartDrawer({
                       <span className="text-xs font-semibold text-[#8E6D2F] block">
                         {formatINR(product.price)} each
                       </span>
+                      {product.customNote && (
+                        <p className="text-[11px] text-[#5A5F5C] leading-snug pt-0.5">
+                          {product.customNote}
+                        </p>
+                      )}
                       <div className="flex items-center gap-2 pt-2">
                         <div className="inline-flex items-center border border-[#D8CEB8] rounded-full bg-[#FAF7F2]">
                           <button
