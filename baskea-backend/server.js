@@ -2,15 +2,31 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
 const Order = require('./models/Order');
 const Owner = require('./models/Owner');
+const Customer = require('./models/Customer');
 const CorporateInquiry = require('./models/CorporateInquiry');
 const Product = require('./models/Product');
 const { sendCorporateInquiryEmail } = require('./utils/mailer');
 const ownerAuthRoutes = require('./routes/ownerAuth');
 const customerAuthRoutes = require('./routes/customerAuth');
 
+const JWT_SECRET =
+  (process.env.JWT_SECRET || '').trim() ||
+  'baskea-dev-jwt-secret-change-in-production';
+
 const app = express();
+app.set('trust proxy', 1);
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+
 const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
   .map((s) => s.trim())
@@ -22,7 +38,93 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json({ limit: '8mb' }));
+
+const smallJsonParser = express.json({ limit: '150kb' });
+const largeJsonParser = express.json({ limit: '8mb' });
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/products')) {
+    return largeJsonParser(req, res, next);
+  }
+  return smallJsonParser(req, res, next);
+});
+
+const generalApiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many requests right now. Please wait a minute and try again.',
+  },
+});
+
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 7,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many OTP requests (max 7 per 15 minutes). Please try again after 15 minutes.',
+  },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many sign-in attempts. Please wait 15 minutes before trying again.',
+  },
+});
+
+const catalogueLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 7,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many catalogue requests (max 7 per hour). Please try again later.',
+  },
+});
+
+const orderCreateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many order submissions in a short time. Please wait a few minutes.',
+  },
+});
+
+app.use('/api', generalApiLimiter);
+app.use(
+  [
+    '/api/owner/register/send-otp',
+    '/api/owner/forgot-password/send-otp',
+    '/api/customer/register/send-otp',
+    '/api/customer/forgot-password/send-otp',
+  ],
+  otpLimiter
+);
+app.use(
+  [
+    '/api/owner/login',
+    '/api/owner/register/verify',
+    '/api/owner/forgot-password/reset',
+    '/api/customer/login',
+    '/api/customer/register/verify',
+    '/api/customer/forgot-password/reset',
+  ],
+  authLimiter
+);
+
 app.use('/api/owner', ownerAuthRoutes);
 app.use('/api/customer', customerAuthRoutes);
 
@@ -241,7 +343,7 @@ app.get('/api/location/search', async (req, res) => {
   }
 });
 
-app.post('/api/orders', customerAuthRoutes.requireCustomerAuth, async (req, res) => {
+app.post('/api/orders', orderCreateLimiter, customerAuthRoutes.requireCustomerAuth, async (req, res) => {
   try {
     const orderId = req.body.orderId || `BSK-2026-${Math.floor(1000 + Math.random() * 9000)}`;
     const rawPaymentStatus = req.body.paymentStatus || 'PENDING';
@@ -302,7 +404,39 @@ app.post('/api/orders', customerAuthRoutes.requireCustomerAuth, async (req, res)
 
 app.get('/api/orders', async (req, res) => {
   try {
-    const orders = await Order.find().sort({ createdAtMs: -1, _id: -1 }).lean();
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (!token) {
+      return res.status(401).json({ success: false, message: 'Unauthorized. Please sign in to view orders.' });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, JWT_SECRET);
+    } catch {
+      return res.status(401).json({ success: false, message: 'Invalid or expired session.' });
+    }
+
+    let query = null;
+    if (payload.role === 'owner') {
+      const owner = await Owner.findById(payload.sub).lean();
+      if (!owner) {
+        return res.status(401).json({ success: false, message: 'Owner session expired.' });
+      }
+      query = {};
+    } else if (payload.role === 'customer') {
+      const customer = await Customer.findById(payload.sub).lean();
+      if (!customer) {
+        return res.status(401).json({ success: false, message: 'Customer session expired.' });
+      }
+      const escapedEmail = String(customer.email || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const emailRegex = new RegExp(`^${escapedEmail}$`, 'i');
+      query = { $or: [{ 'customer.email': emailRegex }, { email: emailRegex }] };
+    } else {
+      return res.status(401).json({ success: false, message: 'Unauthorized session.' });
+    }
+
+    const orders = await Order.find(query).sort({ createdAtMs: -1, _id: -1 }).lean();
     const formatted = orders.map((o) => {
       const parsedMs = o.createdAtMs
         ? Number(o.createdAtMs)
@@ -336,7 +470,7 @@ app.get('/api/orders', async (req, res) => {
   }
 });
 
-app.patch('/api/orders/:id/status', async (req, res) => {
+app.patch('/api/orders/:id/status', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
   try {
     const nextStatus = req.body.fulfillmentStatus || req.body.orderStatus;
     const updated = await Order.findByIdAndUpdate(
@@ -424,7 +558,7 @@ app.delete('/api/orders/:id', ownerAuthRoutes.requireOwnerAuth, async (req, res)
   }
 });
 
-app.post('/api/corporate-inquiries', async (req, res) => {
+app.post('/api/corporate-inquiries', catalogueLimiter, async (req, res) => {
   try {
     const personName = String(req.body.personName || '').trim();
     const corporateName = String(req.body.corporateName || '').trim();
@@ -755,5 +889,41 @@ app.delete('/api/products/:id', ownerAuthRoutes.requireOwnerAuth, async (req, re
   }
 });
 
+// Global Express error guard (prevents stack trace leaks & malformed-body crashes)
+app.use((err, req, res, next) => {
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      message: 'Request payload is too large. Please upload smaller images.',
+    });
+  }
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid JSON request body.',
+    });
+  }
+  console.error('Unhandled API error:', err?.message || err);
+  if (res.headersSent) return next(err);
+  return res.status(500).json({
+    success: false,
+    message: 'Something went wrong on the server. Please try again.',
+  });
+});
+
+mongoose.connection.on('error', (err) => {
+  console.error('MongoDB runtime error:', err?.message || err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Baskea API running on http://localhost:${PORT}`));
+const server = app.listen(PORT, () => console.log(`Baskea API running on http://localhost:${PORT}`));
+server.requestTimeout = 30000;
+server.headersTimeout = 35000;

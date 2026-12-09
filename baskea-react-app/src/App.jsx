@@ -265,11 +265,23 @@ Guidelines:
     return () => clearInterval(timer);
   }, [isSlidePaused, activeView]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (tokenOverride) => {
+    const ownerToken = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    const customerToken = sessionStorage.getItem(CUSTOMER_TOKEN_STORAGE_KEY);
+    const authToken = tokenOverride || ownerToken || customerToken;
+    if (!authToken) {
+      setOrders([]);
+      return;
+    }
     try {
       setDbLoading(true);
-      const res = await fetch(`${API_URL}/api/orders`);
-      if (!res.ok) throw new Error('Failed to fetch orders');
+      const res = await fetch(`${API_URL}/api/orders`, {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (!res.ok) {
+        if (res.status === 401) setOrders([]);
+        throw new Error('Failed to fetch orders');
+      }
       const data = await res.json();
       const list = Array.isArray(data) ? data : data.orders || [];
       list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
@@ -294,9 +306,16 @@ Guidelines:
   };
 
   useEffect(() => {
-    fetchOrders();
     fetchProducts();
   }, []);
+
+  useEffect(() => {
+    if (isOwnerAuthenticated || customerProfile) {
+      fetchOrders();
+    } else {
+      setOrders([]);
+    }
+  }, [isOwnerAuthenticated, customerProfile]);
 
   const fetchCorporateInquiries = async (tokenOverride) => {
     const token = tokenOverride || sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
@@ -1093,10 +1112,18 @@ Guidelines:
 
   const handleStatusChange = async (docId, newStatus) => {
     if (!docId) return;
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) {
+      showToast('Owner session expired. Please sign in again.');
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/orders/${docId}/status`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
         body: JSON.stringify({ fulfillmentStatus: newStatus, orderStatus: newStatus })
       });
       if (!res.ok) throw new Error('Failed to update order status');
@@ -1104,6 +1131,7 @@ Guidelines:
       showToast(`Updated order status to "${newStatus}"`);
     } catch (err) {
       console.error('Error updating status:', err);
+      showToast('Could not update order status.');
     }
   };
 
