@@ -42,6 +42,7 @@ const OWNER_TOKEN_STORAGE_KEY = 'baskea_owner_token_v1';
 export default function App() {
   const [orders, setOrders] = useState([]);
   const [dbLoading, setDbLoading] = useState(true);
+  const [dbProducts, setDbProducts] = useState([]);
 
   const [customerProfile, setCustomerProfile] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -280,8 +281,21 @@ Guidelines:
     }
   };
 
+  const fetchProducts = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/products`);
+      const data = await res.json();
+      if (res.ok && data?.success && Array.isArray(data.products)) {
+        setDbProducts(data.products);
+      }
+    } catch (err) {
+      console.error('Error loading products from API:', err);
+    }
+  };
+
   useEffect(() => {
     fetchOrders();
+    fetchProducts();
   }, []);
 
   const fetchCorporateInquiries = async (tokenOverride) => {
@@ -558,6 +572,165 @@ Guidelines:
     }
   };
 
+  const hasDbProducts = dbProducts.length > 0;
+  const liveHampersCatalog = useMemo(
+    () => (hasDbProducts ? dbProducts.filter((p) => !p.isBoxOnly) : HAMPERS_CATALOG),
+    [hasDbProducts, dbProducts]
+  );
+  const liveBoxesCatalog = useMemo(
+    () => (hasDbProducts ? dbProducts.filter((p) => p.isBoxOnly) : EMPTY_BOXES_CATALOG),
+    [hasDbProducts, dbProducts]
+  );
+  const allManageableProducts = useMemo(
+    () => (hasDbProducts ? dbProducts : [...HAMPERS_CATALOG, ...EMPTY_BOXES_CATALOG]),
+    [hasDbProducts, dbProducts]
+  );
+
+  const handleSeedDefaultProducts = async () => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) {
+      showToast('Owner session expired. Please sign in again.');
+      return false;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/products/seed`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          products: [...HAMPERS_CATALOG, ...EMPTY_BOXES_CATALOG]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not load default catalog.');
+        return false;
+      }
+      setDbProducts(data.products || []);
+      showToast(data.message || 'Default products loaded into Product Manager!');
+      return true;
+    } catch {
+      showToast('Could not load default catalog.');
+      return false;
+    }
+  };
+
+  const handleSaveProduct = async (productPayload) => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) {
+      showToast('Owner session expired. Please sign in again.');
+      return false;
+    }
+
+    try {
+      // If editing/adding before seeding MongoDB, seed existing defaults first so none disappear!
+      let workingProducts = dbProducts;
+      if (workingProducts.length === 0) {
+        const seedRes = await fetch(`${API_URL}/api/products/seed`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            products: [...HAMPERS_CATALOG, ...EMPTY_BOXES_CATALOG]
+          })
+        });
+        const seedData = await seedRes.json();
+        if (seedRes.ok && seedData?.success && Array.isArray(seedData.products)) {
+          workingProducts = seedData.products;
+          setDbProducts(workingProducts);
+        }
+      }
+
+      const targetId = productPayload._id || productPayload.slugId;
+      const existingMatch = targetId
+        ? workingProducts.find((p) => p._id === targetId || p.slugId === targetId || p.id === targetId)
+        : null;
+
+      const isUpdate = Boolean(existingMatch);
+      const endpoint = isUpdate
+        ? `${API_URL}/api/products/${existingMatch._id || existingMatch.slugId}`
+        : `${API_URL}/api/products`;
+
+      const res = await fetch(endpoint, {
+        method: isUpdate ? 'PATCH' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(productPayload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not save product.');
+        return false;
+      }
+
+      await fetchProducts();
+      showToast(data.message || 'Product saved live!');
+      return true;
+    } catch {
+      showToast('Could not save product. Please try again.');
+      return false;
+    }
+  };
+
+  const handleDeleteProduct = async (id, name) => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) {
+      showToast('Owner session expired. Please sign in again.');
+      return false;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/products/${id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not delete product.');
+        return false;
+      }
+      setDbProducts((prev) => prev.filter((p) => p._id !== id && p.id !== id));
+      showToast(`Deleted "${name || 'product'}" from storefront`);
+      return true;
+    } catch {
+      showToast('Could not delete product.');
+      return false;
+    }
+  };
+
+  const handleToggleProductStock = async (product) => {
+    const token = sessionStorage.getItem(OWNER_TOKEN_STORAGE_KEY);
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/products/${product._id || product.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ inStock: product.inStock === false })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.message || 'Could not update stock status.');
+        return;
+      }
+      setDbProducts((prev) =>
+        prev.map((p) => (p._id === data.product._id ? data.product : p))
+      );
+      showToast(
+        `${data.product.name}: marked ${data.product.inStock ? 'In Stock' : 'Out of Stock'}`
+      );
+    } catch {
+      showToast('Could not update stock status.');
+    }
+  };
+
   const customerOrders = useMemo(() => {
     if (!customerProfile) return [];
     return orders.filter(
@@ -669,15 +842,15 @@ Guidelines:
       if (cat === 'Make Your Own Hamper') {
         counts[cat] = CUSTOM_ADDON_ITEMS.length;
       } else if (cat === 'Trunks & Baskets') {
-        counts[cat] = EMPTY_BOXES_CATALOG.length;
+        counts[cat] = liveBoxesCatalog.length;
       } else {
-        counts[cat] = HAMPERS_CATALOG.filter((h) =>
+        counts[cat] = liveHampersCatalog.filter((h) =>
           doesHamperMatchCategory(h, cat)
         ).length;
       }
     });
     return counts;
-  }, []);
+  }, [liveHampersCatalog, liveBoxesCatalog]);
 
   const filteredHampers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -689,13 +862,13 @@ Guidelines:
       (item.specs || []).some((s) => s.value.toLowerCase().includes(q));
 
     if (selectedCategory === 'Trunks & Baskets') {
-      return EMPTY_BOXES_CATALOG.filter(matchesSearchFn);
+      return liveBoxesCatalog.filter(matchesSearchFn);
     }
 
     const baseList =
       q && selectedCategory === 'All Hampers'
-        ? [...HAMPERS_CATALOG, ...EMPTY_BOXES_CATALOG]
-        : HAMPERS_CATALOG;
+        ? [...liveHampersCatalog, ...liveBoxesCatalog]
+        : liveHampersCatalog;
 
     return baseList.filter((item) => {
       const matchesCategory =
@@ -704,7 +877,7 @@ Guidelines:
           : doesHamperMatchCategory(item, selectedCategory);
       return matchesCategory && matchesSearchFn(item);
     });
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, liveHampersCatalog, liveBoxesCatalog]);
 
   const customHamperTotal = useMemo(() => {
     const addonsSum = CUSTOM_ADDON_ITEMS.filter((a) =>
@@ -1200,6 +1373,7 @@ Guidelines:
               triggerHoverSlide={triggerHoverSlide}
               handleSelectCategoryTab={handleSelectCategoryTab}
               openProductDetailPage={openProductDetailPage}
+              hampersCatalog={liveHampersCatalog}
             />
 
             <section
@@ -1234,7 +1408,7 @@ Guidelines:
                     onClick={() => setSelectedCategory('All Hampers')}
                     className="self-start md:self-auto text-xs font-semibold text-[#1B3B2B] underline decoration-[#C5A059] underline-offset-4 hover:text-[#8E6D2F]"
                   >
-                    View All {HAMPERS_CATALOG.length} Hampers
+                    View All {liveHampersCatalog.length} Hampers
                   </button>
                 )}
               </div>
@@ -1294,33 +1468,52 @@ Guidelines:
                       <div>
                         <div
                           onClick={() => openProductDetailPage(hamper)}
-                          className={`relative h-52 bg-gradient-to-br ${hamper.accentGradient} p-5 flex flex-col justify-between cursor-pointer overflow-hidden`}
+                          className={`relative h-52 ${
+                            hamper.images?.[0]
+                              ? 'bg-[#152D21]'
+                              : `bg-gradient-to-br ${hamper.accentGradient}`
+                          } p-5 flex flex-col justify-between cursor-pointer overflow-hidden`}
                         >
+                          {hamper.images?.[0] && (
+                            <>
+                              <img
+                                src={hamper.images[0]}
+                                alt={hamper.name}
+                                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/35" />
+                            </>
+                          )}
+
                           <div className="flex items-center justify-between z-10">
                             <span className="bg-[#FAF7F2]/95 text-[#1B3B2B] text-[11px] font-bold px-3 py-1 rounded-full shadow-sm">
-                              {hamper.badge}
+                              {hamper.inStock === false ? 'Out of Stock' : hamper.badge}
                             </span>
-                            <span className="text-[11px] font-medium text-white/85 bg-black/25 px-2.5 py-0.5 rounded-full">
-                              {hamper.weight}
-                            </span>
+                            {hamper.weight && (
+                              <span className="text-[11px] font-medium text-white/95 bg-black/45 px-2.5 py-0.5 rounded-full">
+                                {hamper.weight}
+                              </span>
+                            )}
                           </div>
 
-                          <div className="my-auto flex flex-col items-center justify-center transform group-hover:scale-105 transition duration-300">
-                            <Gift
-                              className="w-14 h-14 opacity-90"
-                              style={{ color: hamper.iconAccent }}
-                              strokeWidth={1.3}
-                            />
-                            <span className="text-[10px] uppercase tracking-[0.22em] text-white/80 mt-2 font-medium">
-                              {hamper.category}
-                            </span>
-                          </div>
+                          {!hamper.images?.[0] && (
+                            <div className="my-auto flex flex-col items-center justify-center transform group-hover:scale-105 transition duration-300 z-10">
+                              <Gift
+                                className="w-14 h-14 opacity-90"
+                                style={{ color: hamper.iconAccent }}
+                                strokeWidth={1.3}
+                              />
+                              <span className="text-[10px] uppercase tracking-[0.22em] text-white/80 mt-2 font-medium">
+                                {hamper.category}
+                              </span>
+                            </div>
+                          )}
 
-                          <div className="text-center">
-                            <span className="inline-block text-[11px] font-semibold text-white/95 underline decoration-[#C5A059] underline-offset-4">
+                          <div className="text-center z-10 mt-auto">
+                            <span className="inline-block text-[11px] font-semibold text-white/95 underline decoration-[#C5A059] underline-offset-4 drop-shadow">
                               {hamper.isBoxOnly
                                 ? 'View Box / Basket Details'
-                                : `View Details & Customize (${hamper.contents.length} Items)`}
+                                : `View Details & Customize (${(hamper.contents || []).length} Items)`}
                             </span>
                           </div>
                         </div>
@@ -1453,6 +1646,12 @@ Guidelines:
           corporateInquiries={corporateInquiries}
           handleCorporateStatusChange={handleCorporateStatusChange}
           handleDeleteCorporateInquiry={handleDeleteCorporateInquiry}
+          managedProducts={allManageableProducts}
+          isUsingDefaultCatalog={!hasDbProducts}
+          handleSeedDefaultProducts={handleSeedDefaultProducts}
+          handleSaveProduct={handleSaveProduct}
+          handleDeleteProduct={handleDeleteProduct}
+          handleToggleProductStock={handleToggleProductStock}
           setActiveView={setActiveView}
         />
       )}

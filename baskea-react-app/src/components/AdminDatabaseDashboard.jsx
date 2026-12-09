@@ -19,9 +19,11 @@ import {
   Building2,
   Phone,
   Mail,
-  MessageCircle
+  MessageCircle,
+  Package
 } from 'lucide-react';
 import { formatINR } from '../utils/formatters';
+import ProductManagerPanel from './ProductManagerPanel';
 
 const MONTH_NAMES = [
   'January',
@@ -125,9 +127,15 @@ export default function AdminDatabaseDashboard({
   corporateInquiries = [],
   handleCorporateStatusChange,
   handleDeleteCorporateInquiry,
+  managedProducts = [],
+  isUsingDefaultCatalog = true,
+  handleSeedDefaultProducts,
+  handleSaveProduct,
+  handleDeleteProduct,
+  handleToggleProductStock,
   setActiveView
 }) {
-  const [adminTab, setAdminTab] = useState('orders'); // 'orders' | 'corporate'
+  const [adminTab, setAdminTab] = useState('orders'); // 'orders' | 'corporate' | 'products'
   const today = new Date();
   const todayKey = toDateKey(today);
 
@@ -403,8 +411,8 @@ export default function AdminDatabaseDashboard({
         </div>
       </div>
 
-      {/* Top Portal Section Switcher: Orders vs Corporate Inquiries */}
-      <div className="inline-flex items-center bg-[#EFE9DC] p-1.5 rounded-2xl border border-[#DCD2BC] mb-6 gap-1">
+      {/* Top Portal Section Switcher: Orders vs Products vs Corporate Inquiries */}
+      <div className="inline-flex flex-wrap items-center bg-[#EFE9DC] p-1.5 rounded-2xl border border-[#DCD2BC] mb-6 gap-1">
         <button
           type="button"
           onClick={() => setAdminTab('orders')}
@@ -429,6 +437,28 @@ export default function AdminDatabaseDashboard({
 
         <button
           type="button"
+          onClick={() => setAdminTab('products')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
+            adminTab === 'products'
+              ? 'bg-[#1B3B2B] text-[#FAF7F2] shadow-sm'
+              : 'text-[#4F5451] hover:text-[#1B3B2B]'
+          }`}
+        >
+          <Package className="w-4 h-4 text-[#C5A059]" />
+          Product Manager
+          <span
+            className={`text-[11px] px-2 py-0.5 rounded-full ${
+              adminTab === 'products'
+                ? 'bg-[#C5A059] text-[#1B3B2B]'
+                : 'bg-white text-[#1B3B2B]'
+            }`}
+          >
+            {managedProducts.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setAdminTab('corporate')}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
             adminTab === 'corporate'
@@ -437,7 +467,7 @@ export default function AdminDatabaseDashboard({
           }`}
         >
           <Building2 className="w-4 h-4 text-[#C5A059]" />
-          Corporate Inquiries
+          Catalogue Requests
           <span
             className={`text-[11px] px-2 py-0.5 rounded-full ${
               adminTab === 'corporate'
@@ -450,7 +480,16 @@ export default function AdminDatabaseDashboard({
         </button>
       </div>
 
-      {adminTab === 'corporate' ? (
+      {adminTab === 'products' ? (
+        <ProductManagerPanel
+          products={managedProducts}
+          isUsingDefaultCatalog={isUsingDefaultCatalog}
+          onSeedDefaultProducts={handleSeedDefaultProducts}
+          onSaveProduct={handleSaveProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onToggleStock={handleToggleProductStock}
+        />
+      ) : adminTab === 'corporate' ? (
         <div className="bg-white rounded-2xl border border-[#E5DEC9] shadow-sm overflow-hidden">
           {corporateInquiries.length === 0 ? (
             <div className="p-12 text-center space-y-3">

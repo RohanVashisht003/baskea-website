@@ -39,12 +39,18 @@ export default function ProductDetailPage({
   const [selectedWrapId, setSelectedWrapId] = useState(GIFT_WRAP_OPTIONS[0].id);
   const [excludedIndices, setExcludedIndices] = useState([]);
   const [excludeWarning, setExcludeWarning] = useState('');
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   useEffect(() => {
     setSelectedWrapId(GIFT_WRAP_OPTIONS[0].id);
     setExcludedIndices([]);
     setExcludeWarning('');
+    setActiveImageIdx(0);
   }, [product.id]);
+
+  const productImages = Array.isArray(product.images) ? product.images.filter(Boolean) : [];
+  const activePhoto = productImages[activeImageIdx] || productImages[0] || '';
+  const isOutOfStock = product.inStock === false;
 
   const toggleIncludedItem = (idx) => {
     setExcludeWarning('');
@@ -170,36 +176,88 @@ export default function ProductDetailPage({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
         <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-32">
-          <div
-            className={`relative rounded-3xl bg-gradient-to-br ${product.accentGradient} p-8 sm:p-10 text-white shadow-xl border border-[#C5A059]/40 flex flex-col justify-between min-h-[360px]`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="bg-[#C5A059] text-[#1B3B2B] text-xs font-bold px-3.5 py-1 rounded-full">
-                {product.badge}
-              </span>
-              <span className="text-xs font-semibold bg-black/25 px-3 py-1 rounded-full">
-                {isBoxOnly ? `Size: ${product.weight}` : `Net Weight: ${product.weight}`}
-              </span>
-            </div>
-
-            <div className="my-10 flex flex-col items-center justify-center text-center">
-              <div className="w-28 h-28 rounded-3xl bg-white/10 border border-white/20 flex items-center justify-center mb-4">
-                <Gift
-                  className="w-16 h-16"
-                  style={{ color: product.iconAccent }}
-                  strokeWidth={1.3}
+          {activePhoto ? (
+            <div className="space-y-3">
+              <div className="relative rounded-3xl overflow-hidden bg-[#152D21] shadow-xl border border-[#C5A059]/45 aspect-[4/3] sm:aspect-square">
+                <img
+                  src={activePhoto}
+                  alt={product.name}
+                  className="w-full h-full object-cover"
                 />
+                <div className="absolute inset-x-0 top-0 p-4 flex items-center justify-between bg-gradient-to-b from-black/55 to-transparent">
+                  <span className="bg-[#C5A059] text-[#1B3B2B] text-xs font-bold px-3.5 py-1 rounded-full shadow">
+                    {product.badge}
+                  </span>
+                  {product.weight && (
+                    <span className="text-xs font-semibold bg-black/55 text-white px-3 py-1 rounded-full">
+                      {isBoxOnly ? `Size: ${product.weight}` : `Net Weight: ${product.weight}`}
+                    </span>
+                  )}
+                </div>
+                {isOutOfStock && (
+                  <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
+                    <span className="bg-rose-700 text-white text-sm font-bold px-5 py-2 rounded-full shadow-lg">
+                      Currently Out of Stock
+                    </span>
+                  </div>
+                )}
               </div>
-              <span className="text-xs uppercase tracking-[0.25em] text-[#E2D3B3]">
-                {product.category}
-              </span>
-            </div>
 
-            <div className="pt-4 border-t border-white/15 flex items-center justify-between text-xs text-white/90">
-              <span>Handcrafted in New Delhi</span>
-              <span>Insured Pan-India Delivery</span>
+              {productImages.length > 1 && (
+                <div className="grid grid-cols-4 gap-2.5">
+                  {productImages.map((imgSrc, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveImageIdx(idx)}
+                      className={`aspect-square rounded-2xl overflow-hidden border-2 transition ${
+                        idx === activeImageIdx
+                          ? 'border-[#1B3B2B] ring-2 ring-[#C5A059]/70 shadow-sm'
+                          : 'border-[#E5DEC9] opacity-80 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={imgSrc}
+                        alt={`${product.name} view ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
+          ) : (
+            <div
+              className={`relative rounded-3xl bg-gradient-to-br ${product.accentGradient} p-8 sm:p-10 text-white shadow-xl border border-[#C5A059]/40 flex flex-col justify-between min-h-[360px]`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="bg-[#C5A059] text-[#1B3B2B] text-xs font-bold px-3.5 py-1 rounded-full">
+                  {product.badge}
+                </span>
+                <span className="text-xs font-semibold bg-black/25 px-3 py-1 rounded-full">
+                  {isBoxOnly ? `Size: ${product.weight}` : `Net Weight: ${product.weight}`}
+                </span>
+              </div>
+
+              <div className="my-10 flex flex-col items-center justify-center text-center">
+                <div className="w-28 h-28 rounded-3xl bg-white/10 border border-white/20 flex items-center justify-center mb-4">
+                  <Gift
+                    className="w-16 h-16"
+                    style={{ color: product.iconAccent }}
+                    strokeWidth={1.3}
+                  />
+                </div>
+                <span className="text-xs uppercase tracking-[0.25em] text-[#E2D3B3]">
+                  {product.category}
+                </span>
+              </div>
+
+              <div className="pt-4 border-t border-white/15 flex items-center justify-between text-xs text-white/90">
+                <span>Handcrafted in New Delhi</span>
+                <span>Insured Pan-India Delivery</span>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-3 gap-3 bg-white p-4 rounded-2xl border border-[#E5DEC9] text-center">
             <div>
@@ -590,11 +648,14 @@ export default function ProductDetailPage({
             <div className="flex flex-1 sm:justify-end gap-3">
               <button
                 type="button"
+                disabled={isOutOfStock}
                 onClick={handleAddConfiguredToBag}
-                className="flex-1 sm:flex-initial bg-[#1B3B2B] hover:bg-[#274F3B] text-[#FAF7F2] font-bold px-7 py-3.5 rounded-full text-xs sm:text-sm transition shadow-md flex items-center justify-center gap-2"
+                className="flex-1 sm:flex-initial bg-[#1B3B2B] hover:bg-[#274F3B] disabled:bg-[#8E9692] disabled:cursor-not-allowed text-[#FAF7F2] font-bold px-7 py-3.5 rounded-full text-xs sm:text-sm transition shadow-md flex items-center justify-center gap-2"
               >
                 <ShoppingBag className="w-4 h-4 text-[#C5A059]" />
-                Add {pdpQuantity} to Bag • {formatINR(unitTotal * pdpQuantity)}
+                {isOutOfStock
+                  ? 'Currently Out of Stock'
+                  : `Add ${pdpQuantity} to Bag • ${formatINR(unitTotal * pdpQuantity)}`}
               </button>
             </div>
           </div>

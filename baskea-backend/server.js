@@ -5,6 +5,7 @@ const cors = require('cors');
 const Order = require('./models/Order');
 const Owner = require('./models/Owner');
 const CorporateInquiry = require('./models/CorporateInquiry');
+const Product = require('./models/Product');
 const { sendCorporateInquiryEmail } = require('./utils/mailer');
 const ownerAuthRoutes = require('./routes/ownerAuth');
 const customerAuthRoutes = require('./routes/customerAuth');
@@ -21,7 +22,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '8mb' }));
 app.use('/api/owner', ownerAuthRoutes);
 app.use('/api/customer', customerAuthRoutes);
 
@@ -533,6 +534,224 @@ app.delete('/api/corporate-inquiries/:id', ownerAuthRoutes.requireOwnerAuth, asy
     res.json({ success: true, deletedId: deleted._id.toString() });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+function formatProductDoc(p) {
+  return {
+    _id: p._id.toString(),
+    id: p.slugId || p._id.toString(),
+    slugId: p.slugId || p._id.toString(),
+    name: p.name,
+    tagline: p.tagline || '',
+    description: p.description || '',
+    price: Number(p.price || 0),
+    originalPrice: Number(p.originalPrice || p.price || 0),
+    category: p.category,
+    badge: p.badge || 'Handcrafted',
+    weight: p.weight || '',
+    isBoxOnly: Boolean(p.isBoxOnly),
+    inStock: p.inStock !== false,
+    images: Array.isArray(p.images) ? p.images.filter(Boolean).slice(0, 4) : [],
+    accentGradient: p.accentGradient || 'from-[#1B3B2B] via-[#274E3A] to-[#3A6850]',
+    iconAccent: p.iconAccent || '#C5A059',
+    contents: Array.isArray(p.contents) ? p.contents.filter(Boolean) : [],
+    specs: Array.isArray(p.specs)
+      ? p.specs.filter((s) => s && (s.label || s.value))
+      : [],
+    sortOrder: Number(p.sortOrder || 0),
+  };
+}
+
+function sanitizeProductPayload(body, isCreate = false) {
+  const isBoxOnly =
+    Boolean(body.isBoxOnly) || String(body.category || '').trim() === 'Trunks & Baskets';
+  const price = Number(body.price);
+  const originalPrice =
+    body.originalPrice !== undefined && body.originalPrice !== ''
+      ? Number(body.originalPrice)
+      : price;
+
+  const images = Array.isArray(body.images)
+    ? body.images
+        .map((img) => String(img || '').trim())
+        .filter((img) => img.startsWith('data:image/') || /^https?:\/\//i.test(img) || img.startsWith('/'))
+        .slice(0, 4)
+    : [];
+
+  const contents = isBoxOnly
+    ? []
+    : Array.isArray(body.contents)
+      ? body.contents.map((c) => String(c || '').trim()).filter(Boolean)
+      : [];
+
+  const specs = isBoxOnly
+    ? Array.isArray(body.specs)
+      ? body.specs
+          .map((s) => ({
+            label: String(s?.label || '').trim(),
+            value: String(s?.value || '').trim(),
+          }))
+          .filter((s) => s.label && s.value)
+      : []
+    : [];
+
+  const data = {
+    name: String(body.name || '').trim(),
+    tagline: String(body.tagline || '').trim(),
+    description: String(body.description || '').trim(),
+    price,
+    originalPrice: Number.isFinite(originalPrice) && originalPrice >= price ? originalPrice : price,
+    category: isBoxOnly ? 'Trunks & Baskets' : String(body.category || '').trim(),
+    badge: String(body.badge || '').trim() || (isBoxOnly ? 'Artisanal Box' : 'Handcrafted'),
+    weight: String(body.weight || '').trim(),
+    isBoxOnly,
+    inStock: body.inStock !== false,
+    images,
+    accentGradient:
+      String(body.accentGradient || '').trim() ||
+      'from-[#1B3B2B] via-[#274E3A] to-[#3A6850]',
+    iconAccent: String(body.iconAccent || '').trim() || '#C5A059',
+    contents,
+    specs,
+    sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
+  };
+
+  if (isCreate) {
+    const rawSlug = String(body.slugId || body.id || '').trim();
+    data.slugId = rawSlug || `bsk-prod-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  return data;
+}
+
+app.get('/api/products', async (req, res) => {
+  try {
+    const docs = await Product.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
+    res.json({ success: true, products: docs.map(formatProductDoc) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/products/seed', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const incoming = Array.isArray(req.body?.products) ? req.body.products : [];
+    if (incoming.length === 0) {
+      return res.status(400).json({ success: false, message: 'No products provided to import.' });
+    }
+
+    let inserted = 0;
+    for (let i = 0; i < incoming.length; i += 1) {
+      const item = incoming[i];
+      const slugId = String(item.id || item.slugId || '').trim();
+      if (!slugId) continue;
+      const exists = await Product.findOne({ slugId }).lean();
+      if (exists) continue;
+      const payload = sanitizeProductPayload({ ...item, slugId, sortOrder: i }, true);
+      if (!payload.name || !Number.isFinite(payload.price)) continue;
+      await Product.create(payload);
+      inserted += 1;
+    }
+
+    const allDocs = await Product.find().sort({ sortOrder: 1, createdAt: 1 }).lean();
+    res.json({
+      success: true,
+      inserted,
+      products: allDocs.map(formatProductDoc),
+      message: `Loaded ${inserted} catalog product(s) into Product Manager.`,
+    });
+  } catch (err) {
+    console.error('Seed products error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Could not seed products.' });
+  }
+});
+
+app.post('/api/products', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const payload = sanitizeProductPayload(req.body || {}, true);
+    if (!payload.name) {
+      return res.status(400).json({ success: false, message: 'Product name is required.' });
+    }
+    if (!payload.category) {
+      return res.status(400).json({ success: false, message: 'Product category is required.' });
+    }
+    if (!Number.isFinite(payload.price) || payload.price < 0) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid price.' });
+    }
+
+    const created = await Product.create(payload);
+    res.status(201).json({
+      success: true,
+      product: formatProductDoc(created.toObject()),
+      message: `"${created.name}" added to your store catalog.`,
+    });
+  } catch (err) {
+    console.error('Create product error:', err);
+    res.status(400).json({ success: false, message: err.message || 'Could not create product.' });
+  }
+});
+
+app.patch('/api/products/:id', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const idParam = req.params.id;
+    const filter = mongoose.Types.ObjectId.isValid(idParam)
+      ? { $or: [{ _id: idParam }, { slugId: idParam }] }
+      : { slugId: idParam };
+
+    const existing = await Product.findOne(filter);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Product not found.' });
+    }
+
+    const merged = {
+      ...existing.toObject(),
+      ...req.body,
+    };
+    const payload = sanitizeProductPayload(merged, false);
+    if (!payload.name) {
+      return res.status(400).json({ success: false, message: 'Product name is required.' });
+    }
+    if (!Number.isFinite(payload.price) || payload.price < 0) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid price.' });
+    }
+
+    Object.assign(existing, payload);
+    await existing.save();
+
+    res.json({
+      success: true,
+      product: formatProductDoc(existing.toObject()),
+      message: `"${existing.name}" updated live.`,
+    });
+  } catch (err) {
+    console.error('Update product error:', err);
+    res.status(400).json({ success: false, message: err.message || 'Could not update product.' });
+  }
+});
+
+app.delete('/api/products/:id', ownerAuthRoutes.requireOwnerAuth, async (req, res) => {
+  try {
+    const idParam = req.params.id;
+    let deleted = null;
+    if (mongoose.Types.ObjectId.isValid(idParam)) {
+      deleted = await Product.findByIdAndDelete(idParam);
+    }
+    if (!deleted) {
+      deleted = await Product.findOneAndDelete({ slugId: idParam });
+    }
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Product not found.' });
+    }
+    res.json({
+      success: true,
+      deletedId: deleted._id.toString(),
+      slugId: deleted.slugId,
+      message: `"${deleted.name}" removed from catalog.`,
+    });
+  } catch (err) {
+    console.error('Delete product error:', err);
+    res.status(500).json({ success: false, message: err.message || 'Could not delete product.' });
   }
 });
 
