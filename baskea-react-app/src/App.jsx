@@ -1210,72 +1210,131 @@ Guidelines:
     }
   };
 
-  const exportDatabaseCSV = () => {
-    if (orders.length === 0) {
-      showToast('No orders in database yet to export.');
+  const exportDatabaseExcel = async () => {
+    if (orders.length === 0 && corporateInquiries.length === 0) {
+      showToast('No orders or catalogue requests in database yet to export.');
       return;
     }
 
-    const headers = [
-      'Order ID',
-      'Date & Time',
-      'Customer Name',
-      'Phone',
-      'Email',
-      'City',
-      'PIN Code',
-      'Address',
-      'Landmark',
-      'Live GPS Map URL',
-      'Items Ordered',
-      'Gift Card Message',
-      'Total Amount (INR)',
-      'Payment Status',
-      'Payment Channel',
-      'Razorpay Order ID',
-      'Razorpay Payment ID',
-      'Fulfillment Status'
-    ];
+    try {
+      const XLSX = await import('xlsx');
 
-    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+      const formatIstDate = (msVal, fallbackStr) => {
+        const dt = msVal ? new Date(Number(msVal)) : fallbackStr ? new Date(fallbackStr) : null;
+        if (!dt || Number.isNaN(dt.getTime())) return String(fallbackStr || '');
+        return dt.toLocaleString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true
+        });
+      };
 
-    const rows = orders.map((o) =>
-      [
-        o.orderId,
-        o.createdAt,
-        o.customerName,
-        o.phone,
-        o.email,
-        o.city,
-        o.pincode,
-        o.address,
-        o.landmark || '',
-        o.liveLocation?.mapUrl || '',
-        o.itemSummary,
-        o.giftMessage,
-        o.totalAmount,
-        o.paymentStatus,
-        o.paymentChannel,
-        o.razorpayOrderId,
-        o.razorpayPaymentId,
-        o.fulfillmentStatus
-      ]
-        .map(escapeCsv)
-        .join(',')
-    );
+      const buildItemSummary = (order) => {
+        if (Array.isArray(order.items) && order.items.length > 0) {
+          return order.items
+            .map((it) => {
+              const base = `${it.name || 'Item'} × ${it.quantity || 1}`;
+              return it.customNote ? `${base} (${it.customNote})` : base;
+            })
+            .join(' | ');
+        }
+        return order.itemSummary || '';
+      };
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute(
-      'download',
-      `Baskea_Orders_Database_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast('Downloaded Baskea Order Database (.CSV)');
+      const autoFitColumns = (rows, headers) =>
+        headers.map((h) => {
+          const maxLen = Math.max(
+            h.length,
+            ...rows.map((r) => String(r[h] ?? '').length)
+          );
+          return { wch: Math.min(Math.max(maxLen + 3, 12), 48) };
+        });
+
+      const wb = XLSX.utils.book_new();
+
+      const orderHeaders = [
+        'Order ID',
+        'Date & Time (IST)',
+        'Customer Name',
+        'Phone',
+        'Email',
+        'City',
+        'PIN Code',
+        'Address',
+        'Landmark',
+        'Live GPS Map URL',
+        'Items Ordered',
+        'Gift Card Message',
+        'Total Amount (INR)',
+        'Payment Status',
+        'Payment Method',
+        'Fulfillment Status'
+      ];
+
+      const orderRows = orders.map((o) => ({
+        'Order ID': String(o.orderId || o.orderNumber || ''),
+        'Date & Time (IST)': formatIstDate(o.createdAtMs, o.createdAt),
+        'Customer Name': String(o.customerName || o.customer?.name || ''),
+        Phone: String(o.phone || o.customer?.phone || ''),
+        Email: String(o.email || o.customer?.email || ''),
+        City: String(o.city || o.customer?.city || ''),
+        'PIN Code': String(o.pincode || o.customer?.pincode || ''),
+        Address: String(o.address || o.customer?.address || ''),
+        Landmark: String(o.landmark || o.customer?.landmark || ''),
+        'Live GPS Map URL': String(o.liveLocation?.mapUrl || o.customer?.liveLocation?.mapUrl || ''),
+        'Items Ordered': buildItemSummary(o),
+        'Gift Card Message': String(o.giftMessage || ''),
+        'Total Amount (INR)': Number(o.totalAmount) || 0,
+        'Payment Status': String(o.paymentStatus || ''),
+        'Payment Method': String(o.paymentMethod || o.paymentChannel || ''),
+        'Fulfillment Status': String(o.fulfillmentStatus || o.orderStatus || 'Confirmed')
+      }));
+
+      const orderSheet = XLSX.utils.json_to_sheet(orderRows, { header: orderHeaders });
+      orderSheet['!cols'] = autoFitColumns(orderRows, orderHeaders);
+      XLSX.utils.book_append_sheet(wb, orderSheet, 'Orders');
+
+      if (corporateInquiries.length > 0) {
+        const inquiryHeaders = [
+          'Inquiry ID',
+          'Date & Time (IST)',
+          'Enquiring Person',
+          'Company / Brand',
+          'Phone',
+          'Email',
+          'Address',
+          'Quantity',
+          'Requirement',
+          'Status'
+        ];
+        const inquiryRows = corporateInquiries.map((q) => ({
+          'Inquiry ID': String(q.inquiryId || q._id || ''),
+          'Date & Time (IST)': formatIstDate(q.createdAtMs, q.createdAt),
+          'Enquiring Person': String(q.personName || ''),
+          'Company / Brand': String(q.corporateName || ''),
+          Phone: String(q.phone || ''),
+          Email: String(q.email || ''),
+          Address: String(q.address || ''),
+          Quantity: String(q.quantity || ''),
+          Requirement: String(q.requirement || ''),
+          Status: String(q.status || 'New')
+        }));
+        const inquirySheet = XLSX.utils.json_to_sheet(inquiryRows, { header: inquiryHeaders });
+        inquirySheet['!cols'] = autoFitColumns(inquiryRows, inquiryHeaders);
+        XLSX.utils.book_append_sheet(wb, inquirySheet, 'Catalogue Requests');
+      }
+
+      const fileName = `Baskea_Orders_Database_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast('Downloaded Baskea Excel Workbook (.xlsx)');
+    } catch (err) {
+      console.error('Excel export failed:', err);
+      showToast('Could not generate Excel file. Please try again.');
+    }
   };
 
   const exportDatabaseJSON = () => {
@@ -1659,7 +1718,7 @@ Guidelines:
           ownerProfile={ownerProfile}
           onOpenOwnerSecurity={() => setOwnerSecurityModalOpen(true)}
           adminMetrics={adminMetrics}
-          exportDatabaseCSV={exportDatabaseCSV}
+          exportDatabaseExcel={exportDatabaseExcel}
           exportDatabaseJSON={exportDatabaseJSON}
           adminSearch={adminSearch}
           setAdminSearch={setAdminSearch}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Download,
+  FileSpreadsheet,
   FileText,
   Search,
   Database,
@@ -112,7 +113,7 @@ export default function AdminDatabaseDashboard({
   ownerProfile,
   onOpenOwnerSecurity,
   adminMetrics,
-  exportDatabaseCSV,
+  exportDatabaseExcel,
   exportDatabaseJSON,
   adminSearch,
   setAdminSearch,
@@ -386,11 +387,11 @@ export default function AdminDatabaseDashboard({
             Login &amp; Password
           </button>
           <button
-            onClick={exportDatabaseCSV}
+            onClick={exportDatabaseExcel}
             className="inline-flex items-center gap-2 bg-[#1B3B2B] hover:bg-[#28533E] text-[#FAF7F2] text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl transition shadow-sm"
           >
-            <Download className="w-4 h-4 text-[#C5A059]" />
-            Export CSV
+            <FileSpreadsheet className="w-4 h-4 text-[#C5A059]" />
+            Export Excel (.xlsx)
           </button>
           <button
             onClick={exportDatabaseJSON}
@@ -1259,7 +1260,7 @@ export default function AdminDatabaseDashboard({
                   {deleteDialog.mode === 'selected' &&
                     `This will permanently remove ${deleteDialog.ids.length} selected order(s) from your MongoDB database. This action cannot be undone.`}
                   {deleteDialog.mode === 'all' &&
-                    `This will permanently delete all ${allOrders.length} order(s) from your MongoDB database. Consider exporting CSV/JSON first.`}
+                    `This will permanently delete all ${allOrders.length} order(s) from your MongoDB database. Consider exporting Excel/JSON first.`}
                 </p>
               </div>
             </div>
